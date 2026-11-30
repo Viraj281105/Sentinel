@@ -28,7 +28,8 @@ shows the order of magnitude, not a guarantee for other hardware or a spinning d
 | An incremental update re-reads only changed folders, so its cost is proportional to the changes | The reason it exists | Verified in tests at fixture scale only. **Not measured** on a large drive |
 | Idle: no scanning, no polling of the disk; one low-space check every 15 minutes, and only if the person turned alerts on | A background tool that is not wanted costs trust | By design. The check lists drive capacity only. CPU was not measured |
 | Memory for the retained tree: **about 100 MB at most** (400,000 folders) | Stated as the reason for the limit in the code | **Not measured.** The figure is an estimate; the snapshot file size suggests tens of MB for the data, plus allocation overhead |
-| Application start to a usable window | Should feel instant | **Not measured.** It needs the app launched, which was not done here |
+| Memory at idle, window open | A tool that sits in the notification area must stay small | Measured 2026-11-30 on the installed release build (0.1.0), Overview open, no analysis retained: **231 MB private** across 7 processes, of which `sentinel-app` itself is 12 MB and the rest is WebView2's browser, GPU, renderer and utility processes (working set 515 MB). WebView2 dominates; Sentinel's own code is small |
+| Application start to a usable window | Should feel instant | Met. Measured 2026-11-30 on the installed release build, from launching the exe to the Overview page showing its content: **0.46–0.55 s** with an existing profile, **0.88 s** on the first run with a fresh profile (database created, WebView2 profile created) |
 
 ## Known costs worth knowing
 
@@ -42,6 +43,6 @@ shows the order of magnitude, not a guarantee for other hardware or a spinning d
 ## What to measure before a public release
 
 1. Cold analysis time of a hard-disk drive, and of a drive over 5 M files.
-2. Resident memory with a 400,000-folder tree retained, and during a scan.
-3. Application start to window, and the time until the first drive card appears.
-4. An incremental update on a real large tree after a typical day of changes.
+2. Resident memory with a 400,000-folder tree retained, and during a scan (idle memory and
+   application start are measured above).
+3. An incremental update on a real large tree after a typical day of changes.

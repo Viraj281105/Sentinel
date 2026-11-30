@@ -13,7 +13,7 @@ present. Node 24.19 / npm 11.17, Python 3.14, JDK 21, .NET 10, Docker 29.7, WSL2
 
 | Requirement | Status here | Action |
 |---|---|---|
-| Rust (stable, MSVC target `x86_64-pc-windows-msvc`) | Installed (1.98.1) under `D:\Installed\Rust` | – |
+| Rust (stable, MSVC target `x86_64-pc-windows-msvc`) | Installed (1.98.1) under `D:\Installed\Toolchains\Rust` | – |
 | MSVC C++ build tools | Present | – |
 | WebView2 runtime | Present | – |
 | Node 20+ / npm | Present | – |
@@ -21,8 +21,8 @@ present. Node 24.19 / npm 11.17, Python 3.14, JDK 21, .NET 10, Docker 29.7, WSL2
 
 ### Installing Rust
 
-On the maintainer machine Rust lives in `D:\Installed\Rust` (`CARGO_HOME=D:\Installed\Rust\cargo`,
-`RUSTUP_HOME=D:\Installed\Rust\rustup`, `D:\Installed\Rust\cargo\bin` on `PATH`) because `C:` has limited free
+On the maintainer machine Rust lives in `D:\Installed\Toolchains\Rust` (`CARGO_HOME=D:\Installed\Toolchains\Rust\cargo`,
+`RUSTUP_HOME=D:\Installed\Toolchains\Rust\rustup`, `D:\Installed\Toolchains\Rust\cargo\bin` on `PATH`) because `C:` has limited free
 space. Elsewhere, the standard `rustup` install works. `target/` stays in the repo on `D:`.
 
 Minimum supported Rust version is 1.90 (required by Tauri 2.12).
@@ -123,6 +123,12 @@ Things to know:
 - If your shell runs inside a packaged (MSIX) app, writes to `%LOCALAPPDATA%` can be redirected into that
   package's folder. Sentinel resolves the real location and refuses it as a protected path (correctly), so
   put test fixtures under the profile folder instead (anchor `userProfile` for a plugin).
+- The same applies to Sentinel itself and to installers started from such a shell: their database,
+  quarantine and `HKCU` writes (uninstall entry, startup entry) land in the package's private copy, and
+  the same shell reads that copy back. For results that must match a real install, start the program
+  through an unpackaged process, e.g.
+  `Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{ CommandLine = '...' }`, and inspect
+  `HKCU` and `%LOCALAPPDATA%` from one too. The DevTools port still works across that boundary.
 
 ## Local data
 
