@@ -36,11 +36,16 @@ function Integrity() {
   if (check.status === "loading") return <Loading />;
   if (check.status === "error") return <ErrorNote message={check.message} />;
   const v = check.data;
+  if (v.intact && v.records === 0) {
+    return <p className="text-sm text-slate-500 dark:text-slate-400">Nothing has been recorded yet.</p>;
+  }
   if (v.intact) {
     return (
       <p className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400">
         <ShieldCheck className="size-4 shrink-0" aria-hidden />
-        History verified: all {v.records.toLocaleString()} entries are intact and in order.
+        {v.records === 1
+          ? "History verified: the one entry is intact."
+          : `History verified: all ${v.records.toLocaleString()} entries are intact and in order.`}
       </p>
     );
   }

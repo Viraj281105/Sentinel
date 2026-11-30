@@ -96,7 +96,11 @@ mod tests {
 
     impl Drop for TestKey {
         fn drop(&mut self) {
-            let _ = RegKey::predef(HKEY_CURRENT_USER).delete_subkey_all(&self.0);
+            let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+            let _ = hkcu.delete_subkey_all(&self.0);
+            // The shared parent too, once empty; Windows refuses while another test still
+            // has its key there.
+            let _ = hkcu.delete_subkey(r"Software\SentinelTests");
         }
     }
 

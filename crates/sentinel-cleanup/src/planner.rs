@@ -207,7 +207,7 @@ pub fn plan(
             total += c.bytes;
             let mut why = match how {
                 Pick::Finishes(r) => format!(
-                    "The smallest {} item that covers the {} still needed, so the plan overshoots as little as possible.",
+                    "The smallest {} item that covers the {} still needed on its own. The plan prefers moving one item to adding up many small ones, so it can free more than you asked.",
                     risk_name(risk),
                     gb(r)
                 ),

@@ -48,6 +48,19 @@ function mockBackend(integrity: AuditIntegrity, total = 3) {
 const intact: AuditIntegrity = { records: 3, intact: true, firstBadSeq: null, problem: null };
 
 describe("Activity page", () => {
+  it("says nothing is recorded yet instead of verifying zero entries", async () => {
+    mockBackend({ records: 0, intact: true, firstBadSeq: null, problem: null }, 0);
+    render(<Activity />);
+    expect(await screen.findByText("Nothing has been recorded yet.")).toBeInTheDocument();
+    expect(screen.queryByText(/all 0 entries/)).not.toBeInTheDocument();
+  });
+
+  it("speaks of a single entry in the singular", async () => {
+    mockBackend({ records: 1, intact: true, firstBadSeq: null, problem: null }, 1);
+    render(<Activity />);
+    expect(await screen.findByText(/the one entry is intact/)).toBeInTheDocument();
+  });
+
   it("shows verified history, newest first, with who, what and why", async () => {
     mockBackend(intact);
     render(<Activity />);
