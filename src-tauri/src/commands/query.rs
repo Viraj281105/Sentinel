@@ -8,7 +8,6 @@ use crate::AppState;
 use crate::query::{self, QueryResult};
 
 /// Run a query (as JSON, validated here) against a saved analysis, the latest by default.
-/// Whoever wrote the query, a person or a model, it passes through the same validation.
 #[tauri::command]
 pub(crate) fn query_saved_analysis(
     state: State<'_, AppState>,

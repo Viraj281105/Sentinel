@@ -4,7 +4,6 @@
 //! application state and exposes typed IPC commands. Business logic lives in the
 //! `sentinel-*` crates.
 
-mod ai;
 mod anomaly;
 mod audit;
 mod background;
@@ -195,9 +194,6 @@ pub fn run() {
             commands::plugins::plugin_remove,
             commands::prefs::preferences,
             commands::prefs::set_preferences,
-            commands::ai::ai_settings,
-            commands::ai::set_ai_settings,
-            commands::ai::ask_assistant,
             commands::scan::scan_listing,
             commands::scan::scan_largest_files,
             commands::cleanup::cleanup_providers,

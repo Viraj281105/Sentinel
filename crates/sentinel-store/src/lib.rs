@@ -133,7 +133,7 @@ CREATE TABLE project_searches (
 ALTER TABLE scan_nodes ADD COLUMN newest_ms INTEGER;
 ALTER TABLE scan_largest_files ADD COLUMN modified_ms INTEGER;
 ",
-    // Small named preferences (for example the AI assistant switch).
+    // Small named preferences (for example background mode).
     r"
 CREATE TABLE settings (
     key   TEXT PRIMARY KEY,

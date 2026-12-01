@@ -49,9 +49,8 @@ Core pipeline, enforced structurally by module boundaries:
 OBSERVE → ANALYZE → EXPLAIN → PROPOSE → VALIDATE → AUTHORIZE → EXECUTE
 ```
 
-AI (optional) participates only in EXPLAIN/PROPOSE, and its output is untrusted input
-to VALIDATE. The executor accepts only typed `CleanupOperation` values produced by the
-policy engine, never strings, never AI output.
+The executor accepts only typed `CleanupOperation` values produced by the policy engine, never
+strings. There is no AI component ([ADR 0001](adr/0001-remove-ai-assistant.md)).
 
 ```
  ┌─────────────────────────── React + TS + Vite + Tailwind ───────────────────────────┐
@@ -65,7 +64,7 @@ policy engine, never strings, never AI output.
  │ windows/           storage/ classify    safety/ (policy,       cleanup/ executor     │
  │ filesystem/        packages/ projects   protected paths)       quarantine, audit     │
  │ processes/         environments/        cleanup/ planner                             │
- │ containers/        dependencies/ graph  ai/ (advisory only)                          │
+ │ containers/        dependencies/ graph                                                │
  ├──────────────────────────────────────────────────────────────────────────────────────┤
  │ database/ (SQLite)   scheduler/   monitoring/   plugins/ (capability-gated)          │
  └──────────────────────────────────────────────────────────────────────────────────────┘
@@ -77,9 +76,7 @@ policy engine, never strings, never AI output.
 2. **Only `cleanup::executor` may mutate the filesystem**, and only through
    `safety::validate` tokens (a `ValidatedOperation` type that can only be constructed
    by the policy engine).
-3. **`ai` depends on nothing destructive.** It maps structured metadata to a
-   schema-validated `Recommendation`. It has no handle to the executor.
-4. **Frontend never sees a path it can delete by string.** It references candidates by
+3. **Frontend never sees a path it can delete by string.** It references candidates by
    opaque IDs issued by a plan; the backend re-validates at execute time.
 
 ### Proposed workspace layout
@@ -99,15 +96,15 @@ Sentinel/
     sentinel-inventory/       # installed software (uninstall registry)
     sentinel-containers/      # Docker (CLI, read-only) and WSL (registry) inspection
     sentinel-store/           # SQLite schema + migrations
-    sentinel-ai/              # provider trait, schema validation, redaction
+    sentinel-query/           # strict schema for read-only queries over saved analyses
   src-tauri/                  # Tauri app: commands, events, state wiring only
   src/                        # React frontend
   docs/
 ```
 
 This deviates from the suggested single-crate `src-tauri/src/<modules>` layout, on
-purpose: `sentinel-safety` having no dependency on the executor and `sentinel-ai` having
-no dependency on `sentinel-cleanup` is a security property, and Cargo enforces it.
+purpose: `sentinel-safety` having no dependency on the executor is a security property, and
+Cargo enforces it.
 Crates are created only when their first real feature lands (no empty scaffolding). `sentinel-core` does not exist yet for that reason.
 
 ### Implemented: `sentinel-safety`
@@ -379,28 +376,11 @@ analyses with different thresholds, or any incomplete analysis, are flagged or r
 (a full list cannot show absence, so a file must exceed its smallest entry). The result
 describes changes in allocated size between two moments, never why, and offers no cleanup.
 
-### Implemented: AI abstraction (`sentinel-ai`, docs/AI_POLICY.md)
-
-Local-only, off by default, no UI yet. `AiProvider` is a blocking trait (text in, text out;
-no tools, no files). The one provider, `OllamaProvider`, accepts only a literal loopback
-`http://` base URL and is built without TLS, proxy or redirects. `Redactor` removes secrets,
-e-mails, non-loopback IPv4 addresses, SIDs and the account and computer names, and rewrites
-Windows and UNC paths with an allow-list of generic component names (everything else
-becomes a stable, reversible placeholder; files keep only their extension); it is
-idempotent and fails closed. `parse_query` accepts a model's answer only as exactly one JSON
-object (one code fence tolerated) with known fields (`deny_unknown_fields`), ranges
-enforced and categories from the fixed vocabulary; nothing is repaired. `translate` joins
-them for natural-language-to-query: the model sees only the redacted question and a fixed
-format description, and the validated query is read-only filtering that nothing executes
-yet. Not done: executing a query against saved analyses, a settings toggle, a Tauri
-command, and any UI; any feature that puts filesystem-derived text in a prompt needs the
-send-preview and injection review in the policy first.
-
 ### Implemented: query execution (`query.rs`)
 
-`run_json(db, classify, scan_id, query_json)` validates the query with `sentinel_ai::parse_query`
-(so a model's answer and a person's form share one choke point) and runs it against a saved
-analysis, the latest by default. Read-only and deterministic; no model is involved. Folder
+`run_json(db, classify, scan_id, query_json)` validates the query with `sentinel_query::parse_query`
+(the single choke point) and runs it against a saved analysis, the latest by default.
+Read-only and deterministic. Folder
 queries cover the folders the analysis stored (at or above its threshold) and match on
 total size, a case-insensitive path substring, and category (the same classifier as the
 folder listing, which inherits downward); file queries cover only the analysis's saved
@@ -412,7 +392,7 @@ analysis saved before change times existed cannot apply the filter at all, and t
 result says so in `notApplied` (shown before the results) and returns everything unfiltered
 rather than hiding or guessing; a folder with no recorded time (an empty one, say) is left
 out of an age-filtered answer and counted in a note, never called stale. Exposed as
-`query_saved_analysis`; there is no UI for it yet.
+`query_saved_analysis`.
 
 **Change times** (scanner, store). Every directory records the newest modification time
 among its entries (`own_newest_ms`: files and subfolders directly inside, using each entry's
@@ -507,7 +487,6 @@ use Vitest + Testing Library with `@tauri-apps/api/mocks` at the IPC boundary on
 | Path safety | Canonicalize (`\\?\` aware), reject reparse points unless explicitly resolved, re-check by handle immediately before act | TOCTOU/junction attacks |
 | Logging | `tracing` with structured fields + operation IDs, redaction of paths under sensitive dirs | Observability without leaking secrets |
 | IPC | Typed Tauri commands; types shared to TS via `ts-rs` generated bindings | No hand-written drift; `ts-rs` is stable and independent of Tauri's release cycle, unlike `tauri-specta` |
-| AI | `AiProvider` trait (Ollama, OpenAI-compatible); off by default | Functions fully without AI |
 | Plugins | Declarative (data-only) first; capability manifest; no native code initially | Limits blast radius |
 | Elevation | App runs unelevated; privileged actions (Windows TEMP, Update cache) go through a separate, minimal elevated helper *(planned, needs security review)* | Least privilege |
 
@@ -558,7 +537,6 @@ database stays on this machine.
 
 - Unimplemented UI pages render an explicit "not implemented yet" state.
 - No hardcoded numbers, no mock inventories. Unknown data is classified `Unknown`.
-- AI features display "unavailable" when no provider is configured.
 
 ## 6. Open questions
 

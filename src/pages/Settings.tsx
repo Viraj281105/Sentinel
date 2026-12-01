@@ -1,5 +1,4 @@
 import { Lock } from "lucide-react";
-import { AiSettingsPanel } from "../components/AiSettingsPanel";
 import { BackgroundPanel } from "../components/BackgroundPanel";
 import { ErrorNote, Loading, PageHeader, Panel } from "../components/ui";
 import { ipc } from "../lib/ipc";
@@ -34,7 +33,6 @@ export function Settings() {
           )}
         </Panel>
         <BackgroundPanel />
-        <AiSettingsPanel />
         <Panel title="Diagnostics">
           {info.status === "loading" && <Loading />}
           {info.status === "error" && <ErrorNote message={info.message} />}

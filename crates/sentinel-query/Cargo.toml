@@ -1,0 +1,16 @@
+[package]
+name = "sentinel-query"
+description = "Strict schema for read-only queries over saved analyses"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"

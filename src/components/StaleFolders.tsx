@@ -9,8 +9,8 @@ const AGES = [30, 90, 180, 365];
 const SIZES = [10 * 1024 ** 2, 100 * 1024 ** 2, 1024 ** 3];
 
 /**
- * Folders nothing has changed in for a while, from the saved analysis. No AI involved: the
- * form builds the same structured query the assistant would, and it is read-only.
+ * Folders nothing has changed in for a while, from the saved analysis. The form builds a
+ * structured query that the app validates; it is read-only.
  */
 export function StaleFolders({ scanId }: { scanId: number }) {
   const [days, setDays] = useState(90);

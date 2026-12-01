@@ -1,6 +1,5 @@
 //! Running a validated [`StructuredQuery`] against a saved analysis. Read-only and
-//! deterministic: no model is involved here, so the same query on the same analysis always
-//! gives the same answer, whoever wrote the query.
+//! deterministic: the same query on the same analysis always gives the same answer.
 //!
 //! What is evaluated, and what cannot be:
 //! - Folder queries cover the folders the analysis stored (those at or above its folder
@@ -10,14 +9,13 @@
 //!   rather than silently ignored.
 //! - Matches can nest (a folder and its subfolders); the unique total counts each byte once.
 //!
-//! The query text is re-validated here ([`run_json`]) so that every caller, an AI answer or
-//! a person's form, passes through the same single choke point.
+//! The query text is validated here ([`run_json`]), the single choke point for every caller.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use sentinel_ai::{QueryError, QueryVocabulary, Sort, StructuredQuery, Target, parse_query};
 use sentinel_classify::{Category, Classification};
+use sentinel_query::{QueryError, QueryVocabulary, Sort, StructuredQuery, Target, parse_query};
 use sentinel_scanner::scan::NodeStatus;
 use sentinel_store::ScanId;
 use serde::Serialize;

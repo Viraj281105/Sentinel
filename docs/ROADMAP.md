@@ -70,16 +70,12 @@ Incremental change tracking (spike: USN vs `ReadDirectoryChangesW`), growth hist
 
 7. ✅ Surviving a restart: the last full tree is saved to a file after every analysis or update (hand-written, checksummed, strictly validated format; a damaged or impossible file is refused, never repaired), together with the drive's change-journal position read *before* the scan (unelevated, per the spike). At startup the tree is brought back only if the journal shows nothing was recorded on the drive meanwhile; then updates stay incremental. If it moved, was recreated, or cannot be read, the file is discarded and the banner says why. The journal says only that something changed somewhere on the drive, never where, so this helps most on quiet data drives; on a busy system drive it will usually report a change
 
-## Phase 8 – AI abstraction 🔄
-`AiProvider` trait, redaction layer, schema validation, NL → structured query. Local models only.
-
-Decisions recorded in docs/AI_POLICY.md (made 2026-10-06 under the maintainer's instruction to decide without asking): local models only, off by default, redaction always, no filesystem-derived text in prompts yet, output validated and never executed.
-
-1. ✅ `sentinel-ai` crate: `AiProvider`, loopback-only Ollama provider (no TLS, no proxy, no redirects), allow-list redactor, strict structured-query schema, and the translation pipeline. 24 tests, including a no-leak property over realistic text and a real local HTTP server
-2. ✅ Query execution: a validated `StructuredQuery` runs read-only and deterministically against a saved analysis (folders by size, path text and category with nested matches counted once; files from the saved largest-files list). Re-validated at the single entry point, so a model's answer and a person's form are treated alike. `olderThanDays` is evaluated from recorded change times (item 3)
-3. ✅ Change times recorded per folder and per large file (scanner, incremental rescan, store migration); `olderThanDays` now works, as of the analysis date, and says so when an older analysis lacks times
-
-4. ✅ Settings toggle and question box: AI is switched on only in Settings (store v6 `settings` table; model name, Ollama address checked to be on this computer at save time and again at use). `ask_assistant` redacts the question, asks the local model, serializes the validated query and runs it through the same `run_json` entry point. The AI Assistant page labels the answer "AI answered this", shows the exact redacted text sent, the plain-words search, and results with anything not applied stated first. Not exercised against a live Ollama in this environment (covered by a fake provider and the existing local-HTTP-server provider tests)
+## Phase 8 – AI abstraction (removed)
+Built on 2026-10-06 (local Ollama only) and removed on 2026-12-01 before the first release:
+[ADR 0001](adr/0001-remove-ai-assistant.md). What remains is the read-only query it was built
+on, now the `sentinel-query` crate: folders by size, path text, category and age, and files from
+the saved largest-files list, validated at a single entry point; change times are recorded per
+folder and large file.
 
 ## Phase 9 – Planner & recommendations ✅
 Deterministic "recover N GB" planner with risk ceiling; explainability panel.
@@ -121,9 +117,9 @@ Security review, fuzzing of path handling, performance budget, public-release do
 
 Release 0.1.0 is a candidate (Phase 12, item 5). Before publishing: the remaining checks in
 docs/RELEASING.md ("Before tagging a version"): a clean account, the tray menu, audits on the day.
-After it: a manual run of the assistant against a real local Ollama, the upgrade path (hide
-"Delete the application data" during an upgrade, keep the startup entry), and the maintenance
-items from docs/ANALYSIS.md.
+Also before publishing: the redesigned interface and the upgrade path (hide
+"Delete the application data" during an upgrade, keep the startup entry).
+After it: the maintenance items from docs/ANALYSIS.md.
 
 ## Completed first milestone (historical)
 

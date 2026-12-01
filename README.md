@@ -27,9 +27,8 @@ and WSL disks, old toolchains) but works for anyone.
 - **Background mode** (optional, off by default): keep Sentinel in the notification area so alerts work
   with the window closed, and optionally start it hidden when you sign in. Sentinel adds nothing to startup
   unless you turn that on, and removes it when you turn it off.
-- **Optional, off by default**: an AI assistant that answers questions about a saved analysis
-  using a model running **on your own computer** (Ollama), and an alert when a drive is low on
-  space. Everything works without them.
+- **Low-space alerts** (optional, off by default): a Windows notification when a drive drops under
+  10% free.
 
 ## What it will not do
 
@@ -38,9 +37,9 @@ and WSL disks, old toolchains) but works for anyone.
 - It does not touch protected locations: Documents, Desktop, Downloads, Pictures, Videos,
   OneDrive, program files, the Windows folder, Git repositories and their data, SSH and cloud
   credentials, `.env` files, browser profiles, virtual disks and password databases. No rule,
-  setting or AI answer can lower that.
-- It does not send your data anywhere. The AI assistant accepts only an address on your own
-  computer, and sends only the question you typed, with names and paths hidden first.
+  or setting can lower that.
+- It does not send your data anywhere. Sentinel has no account, no telemetry and no network
+  features.
 - It does not read your documents or files. It reads folder listings, sizes and dates, plus a
   few small project and tool files to recognise projects (such as `package.json`, `Cargo.toml`
   and Git's index). Those files are parsed as data, never run.

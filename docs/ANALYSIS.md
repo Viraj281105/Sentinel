@@ -16,7 +16,7 @@ node <archify>\bin\archify.mjs code-analysis prepare . --out docs\analysis-front
 
 | Finding | Assessment |
 |---|---|
-| `query::run` (src-tauri/src/query.rs), cyclomatic complexity 34 over 217 lines | Maintenance signal. It is the read-only executor for the assistant's structured queries; one branch per query kind and filter. Covered by tests; split per query kind after the release |
+| `query::run` (src-tauri/src/query.rs), cyclomatic complexity 34 over 217 lines | Maintenance signal. It is the read-only executor for structured queries; one branch per query kind and filter. Covered by tests; split per query kind after the release |
 | `recognize` (crates/sentinel-devenv/src/lib.rs), complexity 32 over 216 lines | Maintenance signal. One branch per recognised toolchain; a table of recognisers would read better. After the release |
 | `src-tauri/src/scans.rs`, 1,574 lines (threshold 1,500) | Analysis, saved tree, journal check and incremental update in one file. A candidate to split along those lines; not a defect |
 | `sentinel-scanner` reached by 7 of the 13 other modules | Expected: it owns drive listing and the scan tree that every view builds on |

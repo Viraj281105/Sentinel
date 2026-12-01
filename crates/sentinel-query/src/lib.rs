@@ -1,8 +1,8 @@
-//! The structured query a model may produce, and its strict validation.
+//! A read-only query over saved analyses, and its strict validation.
 //!
-//! A model's answer is untrusted text. It is accepted only if it is exactly one JSON object
-//! with known fields, in range, with categories from the fixed vocabulary. Anything else is
-//! an error: nothing is repaired, defaulted around, or guessed (docs/AI_POLICY.md, 5).
+//! Query text crosses the IPC boundary, so it is treated as untrusted. It is accepted only if
+//! it is exactly one JSON object with known fields, in range, with categories from the fixed
+//! vocabulary. Anything else is an error: nothing is repaired, defaulted around, or guessed.
 
 use serde::{Deserialize, Serialize};
 
@@ -59,8 +59,7 @@ fn bytes_text(b: u64) -> String {
 }
 
 impl StructuredQuery {
-    /// The query in plain words, for showing a person exactly what is being asked,
-    /// whoever (or whatever) wrote it.
+    /// The query in plain words, for showing a person exactly what is being asked.
     pub fn describe(&self) -> String {
         let mut parts = vec![match self.target {
             Target::Folders => "Folders".to_owned(),
@@ -91,7 +90,7 @@ impl StructuredQuery {
     }
 }
 
-/// What the model may name. Built from the application's own category list.
+/// What a query may name. Built from the application's own category list.
 #[derive(Debug, Clone)]
 pub struct QueryVocabulary {
     pub categories: Vec<String>,
@@ -99,9 +98,9 @@ pub struct QueryVocabulary {
 
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum QueryError {
-    #[error("the answer was not a single JSON object")]
+    #[error("the query was not a single JSON object")]
     NotJson,
-    #[error("the answer did not match the expected format: {0}")]
+    #[error("the query did not match the expected format: {0}")]
     Malformed(String),
     #[error("{0} is not a category Sentinel knows")]
     UnknownCategory(String),
@@ -124,18 +123,9 @@ struct Raw {
     limit: Option<u32>,
 }
 
-/// The JSON object in a model's answer. Allows one surrounding code fence (models add them
-/// habitually) and nothing else: no prose before or after.
-fn extract_object(answer: &str) -> Result<&str, QueryError> {
-    let mut s = answer.trim();
-    if let Some(rest) = s.strip_prefix("```") {
-        let rest = rest.strip_prefix("json").unwrap_or(rest);
-        s = rest
-            .trim()
-            .strip_suffix("```")
-            .ok_or(QueryError::NotJson)?
-            .trim();
-    }
+/// The text must be one JSON object and nothing else.
+fn extract_object(query: &str) -> Result<&str, QueryError> {
+    let s = query.trim();
     (s.starts_with('{') && s.ends_with('}'))
         .then_some(s)
         .ok_or(QueryError::NotJson)
@@ -156,9 +146,9 @@ fn clean_text(s: Option<String>, field: &'static str) -> Result<Option<String>, 
     Ok(Some(s.to_owned()))
 }
 
-/// Validate a model's answer against the vocabulary.
-pub fn parse_query(answer: &str, vocab: &QueryVocabulary) -> Result<StructuredQuery, QueryError> {
-    let json = extract_object(answer)?;
+/// Validate query text against the vocabulary.
+pub fn parse_query(query: &str, vocab: &QueryVocabulary) -> Result<StructuredQuery, QueryError> {
+    let json = extract_object(query)?;
     let raw: Raw = serde_json::from_str(json).map_err(|e| QueryError::Malformed(e.to_string()))?;
 
     if raw.categories.len() > MAX_CATEGORIES {
@@ -218,7 +208,7 @@ mod tests {
     }
 
     #[test]
-    fn accepts_a_complete_valid_answer_and_normalizes_categories() {
+    fn accepts_a_complete_valid_query_and_normalizes_categories() {
         let q = parse_query(
             r#"{"target":"folders","categories":["DEVELOPERDEPENDENCIES","windows","windows"],
                 "pathContains":"  projects ","minBytes":1073741824,"olderThanDays":90,
@@ -264,10 +254,9 @@ mod tests {
     }
 
     #[test]
-    fn one_code_fence_is_tolerated_prose_is_not() {
-        assert!(parse_query("```json\n{\"target\":\"files\"}\n```", &vocab()).is_ok());
-        assert!(parse_query("```\n{\"target\":\"files\"}\n```", &vocab()).is_ok());
+    fn anything_but_a_single_object_is_refused() {
         for bad in [
+            "```json\n{\"target\":\"files\"}\n```",
             "Sure! Here you go: {\"target\":\"files\"}",
             "{\"target\":\"files\"} Hope that helps!",
             "```json\n{\"target\":\"files\"}",

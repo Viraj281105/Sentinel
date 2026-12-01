@@ -80,10 +80,10 @@ would need per-file moves.
 ## Principles
 
 1. Sentinel never deletes what it cannot explain.
-2. Deterministic code decides; AI only advises.
+2. Deterministic code decides.
 3. Default action is reversible (quarantine), not permanent deletion.
 4. Every destructive operation is dry-runnable, approved, and audited.
-5. Protected always wins: no rule, plugin, AI output or user setting lowers a
+5. Protected always wins: no rule, plugin or user setting lowers a
    `PROTECTED` path.
 6. Classification describes; it never authorizes. A storage category (e.g. "Package
    caches", "Temporary files") is display information from `sentinel-classify`. Cleanup
@@ -227,16 +227,6 @@ discover → analyze → preview (dry-run) → plan (opaque IDs)
 - **Maven/Gradle**: analysis only until cache structure handling is proven by tests.
 - **Runtimes**: recommendation only; Sentinel does not uninstall software.
 - **Files in use / locked**: skipped and reported as `Locked`, never forced.
-
-## AI safety boundary
-
-```
-metadata → AiProvider → JSON → schema validation → policy engine → user approval
-        → typed operation → executor
-```
-
-Malformed output is rejected. AI may suggest a classification or explanation; the
-policy engine recomputes risk and may only ever *raise* it relative to AI's claim.
 
 ## Real-machine safety during development
 

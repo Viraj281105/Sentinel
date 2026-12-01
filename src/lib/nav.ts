@@ -10,7 +10,6 @@ import {
   Package,
   Puzzle,
   Settings,
-  Sparkles,
 } from "lucide-react";
 
 export type PageId =
@@ -21,7 +20,6 @@ export type PageId =
   | "dependencies"
   | "projects"
   | "containers"
-  | "assistant"
   | "activity"
   | "plugins"
   | "settings";
@@ -43,7 +41,6 @@ export const PAGES: PageDef[] = [
   { id: "dependencies", label: "Dependencies", icon: Layers, plannedPhase: null, summary: "Runtimes, the projects that use them, and their disk footprint." },
   { id: "projects", label: "Projects", icon: FolderGit2, plannedPhase: null, summary: "Detected development projects, their artifacts and environments." },
   { id: "containers", label: "Containers", icon: Container, plannedPhase: null, summary: "Docker images, containers, volumes and WSL distributions (read-only)." },
-  { id: "assistant", label: "AI Assistant", icon: Sparkles, plannedPhase: null, summary: "Optional, advisory natural-language analysis. Off by default." },
   { id: "activity", label: "Activity", icon: Activity, plannedPhase: null, summary: "Audit log of every cleanup operation." },
   { id: "plugins", label: "Plugins", icon: Puzzle, plannedPhase: null, summary: "Data-only plugins that describe more cleanup folders. Optional." },
   { id: "settings", label: "Settings", icon: Settings, plannedPhase: null, summary: "Protected locations, logging and preferences." },

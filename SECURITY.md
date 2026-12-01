@@ -23,8 +23,7 @@ Anything that lets Sentinel, or content it reads, do what its safety model forbi
 - Getting Sentinel to remove or overwrite something it was not asked to, or without the
   confirmation step.
 - A change that bypasses the audit log, or hides tampering with it.
-- Sending data off the computer (for example through the AI assistant), or reaching a
-  non-local address.
+- Sending data off the computer, or any network connection made by Sentinel itself.
 - Code execution through a file Sentinel reads (a project file, a manifest, a saved record).
 - Anything that makes the quarantine, restore or purge act on the wrong items.
 

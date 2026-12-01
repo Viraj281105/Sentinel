@@ -64,6 +64,6 @@ Each fix has a test that fails on the old code (verified by reverting the fix) a
 
 ## Not reviewed
 
-The elevation helper (it does not exist), plugins (design only), the AI path beyond
-docs/AI_POLICY.md, and the Tauri webview configuration beyond reading `tauri.conf.json` (strict
+The elevation helper (it does not exist), plugins (design only), the AI path (since
+removed, ADR 0001), and the Tauri webview configuration beyond reading `tauri.conf.json` (strict
 CSP, no remote content, capabilities limited to the core defaults and opening the folder picker).
