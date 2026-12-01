@@ -128,8 +128,24 @@ build, and do not use the test build's startup setting.
 
 The database was a stand-in file in the test data folder: the check is that setup leaves it alone.
 
-Not verified yet: the interactive screens, closing a Sentinel that is running from the old folder,
-and the message shown when the old program cannot be removed.
+##### One interactive upgrade of a real install (2026-12-01)
+
+The maintainer upgraded their install from 0.1.1 to 0.1.2 into the same folder, clicking through
+setup. The 0.1.2 installer was built from commit `a5b9214` with only the bundle version changed
+(`--config '{"version":"0.1.2"}'`), so the app itself still reports the code's version, 0.1.0.
+
+| Check | Result |
+|---|---|
+| Setup screens (observed by the maintainer) | No "Already Installed" page and no "Delete the application data" box |
+| Program, uninstaller, uninstall entry | All 0.1.2, one entry, same folder |
+| Start Menu and desktop shortcuts | Name the new program |
+| Database | The same file as before the upgrade, written to by the new version afterwards |
+| First launch | No warnings or errors in the log |
+
+Sign-in start was off before and stayed off, so keeping it when on was not exercised here.
+
+Not verified yet: closing a Sentinel that is running from the old folder, and the message shown
+when the old program cannot be removed.
 
 ### Testing from inside a packaged app
 

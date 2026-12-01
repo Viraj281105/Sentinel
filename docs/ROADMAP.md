@@ -125,7 +125,8 @@ Order of future work (direction approved 2026-12-01; each phase still needs its 
 Release 0.1.0 is not published yet. Before publishing: phase 1 of the roadmap above (cleanup
 that actually frees space; not started, its design is still open), then the remaining checks in
 docs/RELEASING.md ("Before tagging a version"): a clean account, the tray menu, audits on the day,
-one interactive upgrade by hand, and a look at the redesigned interface in the real window.
+and a look at the redesigned interface in the real window (one interactive upgrade was done by
+hand on 2026-12-01, docs/RELEASING.md).
 After it: the maintenance items from docs/ANALYSIS.md.
 
 ## Completed first milestone (historical)
