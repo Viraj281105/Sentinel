@@ -21,7 +21,9 @@ preview is still shown.
 2. **Elevation:** the app always runs unelevated. Targets that need administrator rights
    (Windows TEMP, Windows Update cache) wait for a separate minimal elevated helper or a
    per-operation UAC prompt, designed and reviewed separately.
-3. **No permanent deletion in v1:** every removal goes to quarantine.
+3. **No permanent deletion in v1:** every removal goes to quarantine. *Changed on 2026-12-01 for
+   rebuildable output by [ADR 0002](adr/0002-delete-rebuildable-output.md); not implemented, so
+   this is still how the app behaves.*
 
 **Refinement of decision 1 (confirmed by the maintainer, 2026-09-30):** on the
 volume that holds the user profile, quarantine lives at

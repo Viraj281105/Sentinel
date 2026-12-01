@@ -115,6 +115,9 @@ Security review, fuzzing of path handling, performance budget, public-release do
 
 ## Next implementation milestone
 
+Order of future work (direction approved 2026-12-01; each phase still needs its design):
+[superpowers/specs/2026-12-01-sentinel-roadmap-design.md](superpowers/specs/2026-12-01-sentinel-roadmap-design.md).
+
 Release 0.1.0 is a candidate (Phase 12, item 5). Before publishing: the remaining checks in
 docs/RELEASING.md ("Before tagging a version"): a clean account, the tray menu, audits on the day.
 Also before publishing: the redesigned interface and the upgrade path (hide
