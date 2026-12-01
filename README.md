@@ -89,4 +89,5 @@ Please report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
 
 ## License
 
-[MIT](LICENSE).
+[MIT](LICENSE). The bundled Geist and Geist Mono fonts are under the SIL Open Font License 1.1
+([Geist](public/licenses/Geist-OFL.txt), [Geist Mono](public/licenses/Geist-Mono-OFL.txt)).

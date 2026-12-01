@@ -34,6 +34,13 @@ node <archify>\bin\archify.mjs code-analysis prepare . --out docs\analysis-front
 | `src/components` holds 41% of the source lines (2,563 of 6,203, in 21 files) | Expected for a React app whose pages compose shared components; no single file stands out |
 | 7 informational complexity notes, 4 "internal leak" notes | Below the warning thresholds; no action |
 
+## Rerun after the interface redesign (2026-12-01)
+
+Rust (79 files analysed): 0 errors, the same 5 warnings, 23 informational findings.
+Frontend (178 files): 0 errors, 1 warning, 14 informational findings, no import cycles. The
+warning is that `src/components` holds 45% of the analysed lines. A type-only cycle between
+`src/lib` and `src/components`, introduced during the redesign, was found and removed.
+
 ## Decision
 
 No refactoring in the release candidate. Changing working, tested code this late adds risk

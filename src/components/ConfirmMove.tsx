@@ -1,7 +1,7 @@
-import { AlertTriangle, Loader2 } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { PreviewItem } from "../bindings/PreviewItem";
 import { formatBytes } from "../lib/format";
+import { Button, Callout, Dialog, PathText, Rows } from "./ui";
 
 interface Props {
   providerName: string;
@@ -27,56 +27,39 @@ export function ConfirmMove({ providerName, items, busy, onConfirm, onCancel }: 
   }, [busy, onCancel]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="confirm-move-title"
-        className="flex max-h-full w-full max-w-2xl flex-col rounded-lg border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-700 dark:bg-slate-900"
-      >
-        <h2 id="confirm-move-title" className="text-lg font-semibold">
+    <Dialog
+      title={
+        <>
           Move {items.length} {items.length === 1 ? "item" : "items"} ({formatBytes(bytes)}) to quarantine?
-        </h2>
-        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-          From <span className="font-medium">{providerName}</span>. They will be moved to Sentinel's quarantine folder
-          on the same drive. You can restore any of them for 14 days; after that they are deleted permanently.
-        </p>
-        <p className="mt-2 flex items-start gap-2 text-sm text-slate-500 dark:text-slate-400">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
-          Each item is checked again just before it moves. Anything that changed since this preview, gained a protected
-          file, or is in use by a program is left where it is.
-        </p>
-        <ul className="mt-3 min-h-0 flex-1 overflow-y-auto rounded-md border border-slate-200 text-sm dark:border-slate-800">
-          {items.map((i) => (
-            <li key={i.path} className="flex gap-3 border-b border-slate-100 px-3 py-1.5 last:border-0 dark:border-slate-800">
-              <span className="w-0 flex-1 truncate font-mono text-xs" title={i.path}>
-                {i.path}
-              </span>
-              <span className="tabular-nums">{i.kind === "link" ? "link only" : formatBytes(i.bytes)}</span>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-4 flex justify-end gap-2">
-          <button
-            ref={cancelRef}
-            type="button"
-            onClick={onCancel}
-            disabled={busy}
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:hover:bg-slate-800"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            disabled={busy}
-            className="flex items-center gap-1.5 rounded-md bg-amber-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-amber-700 disabled:opacity-40"
-          >
-            {busy && <Loader2 className="size-4 animate-spin" aria-hidden />}
-            Move to quarantine
-          </button>
-        </div>
+        </>
+      }
+    >
+      <p className="mt-2 text-sm text-ink-2 wrap-anywhere">
+        From <span className="font-semibold text-ink">{providerName}</span>. They will be moved to Sentinel's quarantine
+        folder on the same drive. You can restore any of them for 14 days; after that they are deleted permanently.
+      </p>
+      <Callout tone="warn" className="mt-3">
+        Each item is checked again just before it moves. Anything that changed since this preview, gained a protected
+        file, or is in use by a program is left where it is.
+      </Callout>
+      <Rows className="mt-3 min-h-0 flex-1 overflow-y-auto rounded-control border border-line bg-surface-2 text-sm">
+        {items.map((i) => (
+          <li key={i.path} className="flex items-center gap-3 px-3 py-1.5">
+            <PathText path={i.path} className="w-0 flex-1" />
+            <span className="shrink-0 text-right tabular-nums">
+              {i.kind === "link" ? "link only" : formatBytes(i.bytes)}
+            </span>
+          </li>
+        ))}
+      </Rows>
+      <div className="mt-5 flex justify-end gap-2">
+        <Button ref={cancelRef} onClick={onCancel} disabled={busy}>
+          Cancel
+        </Button>
+        <Button variant="warn" onClick={onConfirm} disabled={busy} busy={busy}>
+          Move to quarantine
+        </Button>
       </div>
-    </div>
+    </Dialog>
   );
 }

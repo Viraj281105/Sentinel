@@ -1,37 +1,8 @@
+import { BellRing } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Preferences } from "../bindings/Preferences";
 import { describeError, ipc } from "../lib/ipc";
-import { ErrorNote, Loading, Panel } from "./ui";
-
-function Toggle({
-  label,
-  detail,
-  checked,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  detail: string;
-  checked: boolean;
-  disabled?: boolean;
-  onChange: (next: boolean) => void;
-}) {
-  return (
-    <label className={`flex items-start gap-2 text-sm ${disabled ? "opacity-60" : ""}`}>
-      <input
-        type="checkbox"
-        className="mt-0.5"
-        checked={checked}
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.checked)}
-      />
-      <span>
-        <span className="block">{label}</span>
-        <span className="block text-slate-500 dark:text-slate-400">{detail}</span>
-      </span>
-    </label>
-  );
-}
+import { ErrorNote, Loading, Note, Panel, Switch } from "./ui";
 
 /** Opt-in alerts and background mode. Everything is off until switched on; each change is applied at once. */
 export function BackgroundPanel() {
@@ -69,25 +40,25 @@ export function BackgroundPanel() {
   }
 
   return (
-    <Panel title="Notifications and background">
+    <Panel title="Notifications and background" icon={BellRing}>
       {!prefs && !error && <Loading />}
       {prefs && (
-        <div className="space-y-3">
-          <Toggle
+        <div className="space-y-4">
+          <Switch
             label="Tell me when a drive is low on space"
             detail="Sentinel checks your fixed drives every 15 minutes while it is running and shows one Windows notification when a drive has less than 10% free. It names only the drive and its free space, and warns again only after the drive has recovered."
             checked={prefs.lowSpaceAlerts}
             disabled={busy}
             onChange={(v) => void change({ ...prefs, lowSpaceAlerts: v })}
           />
-          <Toggle
+          <Switch
             label="Keep Sentinel running in the notification area"
             detail="Closing the window hides it instead of quitting, so alerts keep working. Open it again from the tray icon or by starting Sentinel; choose Quit Sentinel from the icon's menu to exit."
             checked={prefs.runInBackground}
             disabled={busy}
             onChange={(v) => void change({ ...prefs, runInBackground: v })}
           />
-          <Toggle
+          <Switch
             label="Start Sentinel when I sign in"
             detail={
               prefs.runInBackground
@@ -98,7 +69,7 @@ export function BackgroundPanel() {
             disabled={busy || !prefs.runInBackground}
             onChange={(v) => void change({ ...prefs, startWithWindows: v })}
           />
-          <p className="text-xs text-slate-500 dark:text-slate-400">All of these are off by default.</p>
+          <Note fine>All of these are off by default.</Note>
         </div>
       )}
       {error && <ErrorNote message={error} />}

@@ -1,7 +1,7 @@
-import { Layers, Loader2 } from "lucide-react";
+import { Cpu, Layers, PackageX } from "lucide-react";
 import { useState } from "react";
 import type { DependencyGraph } from "../bindings/DependencyGraph";
-import { ErrorNote, PageHeader, Panel } from "../components/ui";
+import { Button, Card, EmptyState, ErrorNote, Note, PageHeader, Panel, Rows, Warning } from "../components/ui";
 import { formatBytes } from "../lib/format";
 import { describeError, ipc } from "../lib/ipc";
 
@@ -14,51 +14,49 @@ function Results({ g }: { g: DependencyGraph }) {
   const installs = g.footprints.filter((f) => node.has(f.runtime));
 
   return (
-    <div className="space-y-6">
-      <p className="text-xs text-slate-500 dark:text-slate-400">
+    <div className="stagger space-y-4">
+      <Note fine>
         A project is linked to an install only when a version it states (<code>engines.node</code>,{" "}
         <code>.python-version</code>, <code>rust-version</code>, ...) is met by that install. {g.projectsWithoutRequirements.length}{" "}
         of your projects state no runtime version, so Sentinel does not guess which install they use. Artifact sizes are
         rebuildable folders such as <code>node_modules</code>; a project met by several installs is counted under each.
-      </p>
+      </Note>
 
       {installs.length === 0 ? (
-        <p className="text-sm">No installed runtimes were found.</p>
+        <EmptyState icon={Cpu}>No installed runtimes were found.</EmptyState>
       ) : (
         installs.map((f) => {
           const n = node.get(f.runtime);
           if (!n) return null;
           const users = requiredBy(f.runtime);
           return (
-            <Panel key={f.runtime} title={n.label}>
-              <p className="text-xs text-slate-500 dark:text-slate-400" title={n.detail ?? undefined}>
+            <Panel key={f.runtime} title={n.label} icon={Cpu}>
+              <p className="text-xs break-words text-ink-3" title={n.detail ?? undefined}>
                 {n.detail} · install {n.bytes === null ? "size unknown" : formatBytes(n.bytes)}
               </p>
               {users.length > 0 ? (
                 <>
-                  <ul className="mt-2 text-sm">
+                  <Rows className="mt-2 text-sm">
                     {users.map(({ e, project }) => (
-                      <li key={e.from} className="flex gap-2">
-                        <span className="w-0 flex-1 truncate" title={project?.detail ?? undefined}>
+                      <li key={e.from} className="flex items-baseline gap-3 py-1.5">
+                        <span className="w-0 flex-1 truncate font-medium" title={project?.detail ?? undefined}>
                           {project?.label ?? e.from}
                         </span>
-                        <span className="text-xs text-slate-500 dark:text-slate-400">{e.note}</span>
+                        <span className="max-w-[60%] text-right text-xs break-words text-ink-2">{e.note}</span>
                       </li>
                     ))}
-                  </ul>
-                  <p className="mt-2 text-sm">
+                  </Rows>
+                  <p className="mt-2 border-t border-line pt-3 text-base font-semibold tracking-[-0.01em] tabular-nums">
                     {users.length} project{users.length === 1 ? "" : "s"} · {formatBytes(f.dependentArtifactBytes)} of
                     rebuildable artifacts
                   </p>
                 </>
               ) : unreferenced.has(f.runtime) ? (
-                <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">
+                <Warning className="mt-2">
                   No stated project requirement needs this version. Projects that state none may still use it.
-                </p>
+                </Warning>
               ) : (
-                <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-                  Sentinel does not read project requirements for this kind of install.
-                </p>
+                <Note className="mt-2">Sentinel does not read project requirements for this kind of install.</Note>
               )}
             </Panel>
           );
@@ -66,12 +64,12 @@ function Results({ g }: { g: DependencyGraph }) {
       )}
 
       {missing.length > 0 && (
-        <Panel title="Requested but not installed">
-          <ul className="text-sm">
+        <Panel title="Requested but not installed" icon={PackageX}>
+          <Rows className="text-sm">
             {missing.map((m) => (
-              <li key={m.id}>
+              <li key={m.id} className="py-1.5 break-words">
                 {m.label}
-                <span className="text-xs text-slate-500 dark:text-slate-400">
+                <span className="text-xs text-ink-2">
                   {" "}
                   — needed by{" "}
                   {g.edges
@@ -81,10 +79,10 @@ function Results({ g }: { g: DependencyGraph }) {
                 </span>
               </li>
             ))}
-          </ul>
+          </Rows>
         </Panel>
       )}
-      <p className="text-xs text-slate-500 dark:text-slate-400">Analysis only: nothing is changed.</p>
+      <Note fine>Analysis only: nothing is changed.</Note>
     </div>
   );
 }
@@ -107,25 +105,21 @@ export function Dependencies() {
         title="Dependencies"
         subtitle="Which of your projects need which installed runtimes, and the disk they account for."
       />
-      <div className="mb-6 flex items-start gap-4">
-        <p className="flex-1 text-sm text-slate-600 dark:text-slate-300">
+      <Card className="mb-4 flex items-center gap-4 p-5">
+        <p className="min-w-0 flex-1 text-sm text-ink-2">
           Uses the folders you searched on the Projects page and the runtimes installed on this computer. Measuring
           install sizes can take a few seconds.
         </p>
-        <button
-          type="button"
+        <Button
+          variant="primary"
+          icon={Layers}
+          busy={state.s === "loading"}
           onClick={() => void run()}
           disabled={state.s === "loading"}
-          className="flex shrink-0 items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-40"
         >
-          {state.s === "loading" ? (
-            <Loader2 className="size-4 animate-spin" aria-hidden />
-          ) : (
-            <Layers className="size-4" aria-hidden />
-          )}
           {state.s === "done" ? "Refresh" : "Build graph"}
-        </button>
-      </div>
+        </Button>
+      </Card>
       {state.s === "error" && <ErrorNote message={state.message} />}
       {state.s === "done" && <Results g={state.g} />}
     </>

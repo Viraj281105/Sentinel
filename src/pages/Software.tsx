@@ -1,9 +1,23 @@
+import { AppWindow, SearchX, Store } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { InstalledSoftware } from "../bindings/InstalledSoftware";
 import type { Scope } from "../bindings/Scope";
 import type { SoftwareInventory } from "../bindings/SoftwareInventory";
 import type { StoreApp } from "../bindings/StoreApp";
-import { ErrorNote, Loading, PageHeader, Panel } from "../components/ui";
+import {
+  Badge,
+  Checkbox,
+  EmptyState,
+  ErrorNote,
+  Loading,
+  Note,
+  PageHeader,
+  Panel,
+  Rows,
+  Select,
+  TextInput,
+  Warning,
+} from "../components/ui";
 import { formatBytes } from "../lib/format";
 import { describeError, ipc } from "../lib/ipc";
 
@@ -21,17 +35,26 @@ const SORTS: Record<Sort, (a: InstalledSoftware, b: InstalledSoftware) => number
   date: (a, b) => (b.installDate ?? "").localeCompare(a.installDate ?? ""),
 };
 
+/** A list row that lights up under the pointer, reaching a little past the panel's text edge. */
+const ROW = "-mx-2 flex items-center gap-3 px-2 py-2 text-sm transition-colors duration-150 hover:bg-surface-2";
+
 function Row({ s }: { s: InstalledSoftware }) {
   return (
-    <li className="flex gap-3 py-2 text-sm" title={s.installLocation ?? undefined}>
+    <li className={ROW} title={s.installLocation ?? undefined}>
       <div className="w-0 flex-1">
         <p className="truncate font-medium">{s.name}</p>
-        <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+        <p className="truncate text-xs text-ink-3">
           {[s.publisher, s.version, SCOPE[s.scope], s.msi ? "Windows Installer" : null].filter(Boolean).join(" · ")}
         </p>
       </div>
-      <span className="w-24 shrink-0 text-xs text-slate-500 dark:text-slate-400">{s.installDate ?? ""}</span>
-      <span className="w-24 shrink-0 text-right tabular-nums">
+      <span className="w-24 shrink-0 text-xs text-ink-3 tabular-nums">{s.installDate ?? ""}</span>
+      <span
+        className={
+          s.reportedBytes === null
+            ? "w-24 shrink-0 text-right text-ink-3"
+            : "w-24 shrink-0 text-right font-medium tabular-nums"
+        }
+      >
         {s.reportedBytes === null ? "—" : formatBytes(s.reportedBytes)}
       </span>
     </li>
@@ -43,30 +66,31 @@ function StoreSection({ apps, skipped }: { apps: StoreApp[]; skipped: number }) 
   const shown = apps.filter((a) => all || a.kind === "app");
   const hidden = apps.length - apps.filter((a) => a.kind === "app").length;
   return (
-    <Panel title={`Microsoft Store apps (${apps.filter((a) => a.kind === "app").length})`}>
-      <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
+    <Panel title={`Microsoft Store apps (${apps.filter((a) => a.kind === "app").length})`} icon={Store}>
+      <Note fine className="mb-3">
         Packages registered for your Windows account. Windows gives no publisher or size for these. {skipped} language
         packs, older versions and unreadable entries were left out.
-      </p>
-      <label className="mb-2 flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />
-        Include frameworks and Windows system packages ({hidden})
-      </label>
-      <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+      </Note>
+      <div className="mb-2">
+        <Checkbox
+          label={<>Include frameworks and Windows system packages ({hidden})</>}
+          checked={all}
+          onChange={setAll}
+        />
+      </div>
+      <Rows>
         {shown.map((a) => (
-          <li key={`${a.identity}|${a.architecture}`} className="flex gap-3 py-2 text-sm" title={a.rootFolder ?? undefined}>
+          <li key={`${a.identity}|${a.architecture}`} className={ROW} title={a.rootFolder ?? undefined}>
             <div className="w-0 flex-1">
               <p className="truncate font-medium">{a.name}</p>
-              <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+              <p className="truncate text-xs text-ink-3">
                 {a.identity} · {a.version} · {a.architecture}
               </p>
             </div>
-            {a.kind !== "app" && (
-              <span className="shrink-0 text-xs text-slate-500">{a.kind === "framework" ? "Framework" : "System"}</span>
-            )}
+            {a.kind !== "app" && <Badge>{a.kind === "framework" ? "Framework" : "System"}</Badge>}
           </li>
         ))}
-      </ul>
+      </Rows>
     </Panel>
   );
 }
@@ -106,51 +130,46 @@ export function Software() {
       {state.s === "loading" && <Loading />}
       {state.s === "error" && <ErrorNote message={state.message} />}
       {state.s === "done" && (
-        <Panel title={`${state.inv.software.length} programs`}>
-          <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
-            Sizes are what each installer reported, and many report none, so the{" "}
-            {formatBytes(state.inv.reportedBytes)} total understates real use. Winget is not asked. {state.inv.skipped} updates, system components and nameless entries were left out.
-          </p>
-          <div className="mb-2 flex gap-3">
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Filter by name or publisher"
-              aria-label="Filter software"
-              className="w-72 rounded-md border border-slate-300 bg-transparent px-2 py-1 text-sm dark:border-slate-700"
-            />
-            <label className="flex items-center gap-2 text-sm">
-              Sort by
-              <select
-                value={sort}
-                onChange={(e) => setSort(e.target.value as Sort)}
-                className="rounded-md border border-slate-300 bg-transparent px-2 py-1 dark:border-slate-700"
-              >
-                <option value="name">Name</option>
-                <option value="size">Reported size</option>
-                <option value="date">Install date</option>
-              </select>
-            </label>
-          </div>
-          {shown.length === 0 ? (
-            <p className="py-3 text-sm">No programs match.</p>
-          ) : (
-            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-              {shown.map((s) => (
-                <Row key={`${s.scope}|${s.key}`} s={s} />
-              ))}
-            </ul>
-          )}
-          {state.inv.warnings.map((w) => (
-            <p key={w} className="mt-2 text-xs text-amber-700 dark:text-amber-300">
-              {w}
-            </p>
-          ))}
-        </Panel>
-      )}
-      {state.s === "done" && (
-        <div className="mt-6">
+        <div className="space-y-4">
+          <Panel title={`${state.inv.software.length} programs`} icon={AppWindow}>
+            <Note fine className="mb-3">
+              Sizes are what each installer reported, and many report none, so the{" "}
+              {formatBytes(state.inv.reportedBytes)} total understates real use. Winget is not asked.{" "}
+              {state.inv.skipped} updates, system components and nameless entries were left out.
+            </Note>
+            <div className="mb-2 flex flex-wrap items-center gap-3">
+              <TextInput
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Filter by name or publisher"
+                aria-label="Filter software"
+                className="w-72 max-w-full"
+              />
+              <label className="flex items-center gap-2 text-sm text-ink-2">
+                Sort by
+                <Select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
+                  <option value="name">Name</option>
+                  <option value="size">Reported size</option>
+                  <option value="date">Install date</option>
+                </Select>
+              </label>
+            </div>
+            {shown.length === 0 ? (
+              <EmptyState icon={SearchX}>No programs match.</EmptyState>
+            ) : (
+              <Rows>
+                {shown.map((s) => (
+                  <Row key={`${s.scope}|${s.key}`} s={s} />
+                ))}
+              </Rows>
+            )}
+            {state.inv.warnings.map((w) => (
+              <Warning key={w} className="mt-2">
+                {w}
+              </Warning>
+            ))}
+          </Panel>
           <StoreSection apps={state.inv.storeApps} skipped={state.inv.storeSkipped} />
         </div>
       )}

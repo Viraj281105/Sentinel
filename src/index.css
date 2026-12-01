@@ -1,16 +1,380 @@
+/*
+ * Sentinel's design system: tokens, themes, base styles and motion. See
+ * docs/adr/0002-dark-glass-interface.md.
+ *
+ * Colours are `--s-*` variables switched by attributes on <html> (set by theme-boot.js and
+ * lib/appearance.ts) and exposed to Tailwind through `@theme inline`, so components say
+ * `text-ink-2` and never name a theme. styles.test.ts checks their contrast.
+ */
 @import "tailwindcss";
+@import "@fontsource-variable/geist/wght.css";
+@import "@fontsource-variable/geist-mono/wght.css";
+
+@theme inline {
+  --color-canvas: var(--s-canvas);
+  --color-rail: var(--s-rail);
+  --color-surface: var(--s-surface);
+  --color-surface-2: var(--s-surface-2);
+  --color-raised: var(--s-raised);
+  --color-line: var(--s-line);
+  --color-line-strong: var(--s-line-strong);
+  --color-control: var(--s-control);
+  --color-ink: var(--s-ink);
+  --color-ink-2: var(--s-ink-2);
+  --color-ink-3: var(--s-ink-3);
+  --color-accent: var(--s-accent);
+  --color-accent-fill: var(--s-accent-fill);
+  --color-accent-hover: var(--s-accent-hover);
+  --color-on-accent: var(--s-on-accent);
+  --color-accent-soft: var(--s-accent-soft);
+  --color-warn: var(--s-warn);
+  --color-warn-fill: var(--s-warn-fill);
+  --color-warn-hover: var(--s-warn-hover);
+  --color-on-warn: var(--s-on-warn);
+  --color-warn-soft: var(--s-warn-soft);
+  --color-danger: var(--s-danger);
+  --color-danger-soft: var(--s-danger-soft);
+  --color-track: var(--s-track);
+  --color-neutral: var(--s-neutral);
+  --color-scrim: var(--s-scrim);
+
+  --shadow-panel: var(--s-shadow-panel);
+  --shadow-raised: var(--s-shadow-raised);
+  --shadow-glow: 0 0 28px -6px var(--s-accent-glow);
+}
 
 @theme {
-  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --font-sans: "Geist Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", "Cascadia Mono", Consolas, ui-monospace, monospace;
+
+  --radius-control: 0.625rem;
+  --radius-panel: 1.125rem;
+
+  --ease-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Entrances fill backwards only: a finished animation leaves no transform behind, so
+     nothing inside a panel ends up positioned against it. */
+  --animate-rise: rise 420ms var(--ease-soft) backwards;
+  --animate-fade: fade 220ms ease-out backwards;
+  --animate-pop: pop 240ms var(--ease-soft) backwards;
+  --animate-grow: grow 700ms var(--ease-soft) backwards;
+  --animate-draw: draw 900ms var(--ease-soft) backwards;
+  --animate-shimmer: shimmer 1.4s ease-in-out infinite;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.96) translateY(6px);
+    }
+  }
+  /* Bars grow from their left edge. */
+  @keyframes grow {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  /* Rings and lines draw themselves: give the shape pathLength="100". */
+  @keyframes draw {
+    from {
+      stroke-dasharray: 0 100;
+    }
+  }
+  @keyframes shimmer {
+    50% {
+      opacity: 0.45;
+    }
+  }
 }
 
-html,
-body,
-#root {
-  height: 100%;
+/* Dark glass (default). Contrast of every pair is tested in styles.test.ts. */
+:root {
+  --s-canvas: #070a12;
+  --s-glow-b: rgb(99 102 241 / 0.13);
+  --s-rail: rgb(255 255 255 / 0.025);
+  --s-surface: rgb(255 255 255 / 0.045);
+  --s-surface-2: rgb(255 255 255 / 0.045);
+  --s-raised: rgb(18 24 39 / 0.9);
+  --s-line: rgb(255 255 255 / 0.09);
+  --s-line-strong: rgb(255 255 255 / 0.17);
+  --s-control: rgb(255 255 255 / 0.42);
+  --s-ink: #eef2f9;
+  --s-ink-2: #b9c3d6;
+  --s-ink-3: #9ca8bf;
+  --s-warn: #fbbf24;
+  --s-warn-fill: #fbbf24;
+  --s-warn-hover: #fcd34d;
+  --s-on-warn: #1f1402;
+  --s-warn-soft: rgb(251 191 36 / 0.11);
+  --s-danger: #fca5a5;
+  --s-danger-soft: rgb(248 113 113 / 0.11);
+  --s-track: rgb(255 255 255 / 0.08);
+  --s-neutral: #8a96ad;
+  --s-scrim: rgb(2 4 9 / 0.66);
+  --s-shadow-panel: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 18px 40px -28px rgb(0 0 0 / 0.8);
+  --s-shadow-raised: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 30px 70px -20px rgb(0 0 0 / 0.75);
 }
 
-body {
-  @apply bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
+:root[data-theme="light"] {
+  --s-canvas: #e9edf6;
+  --s-glow-b: rgb(99 102 241 / 0.09);
+  --s-rail: rgb(255 255 255 / 0.5);
+  --s-surface: rgb(255 255 255 / 0.74);
+  --s-surface-2: rgb(15 23 42 / 0.04);
+  --s-raised: rgb(255 255 255 / 0.95);
+  --s-line: rgb(15 23 42 / 0.1);
+  --s-line-strong: rgb(15 23 42 / 0.18);
+  --s-control: rgb(15 23 42 / 0.55);
+  --s-ink: #0c1322;
+  --s-ink-2: #37445b;
+  --s-ink-3: #4a566d;
+  --s-warn: #853a06;
+  --s-warn-fill: #92400e;
+  --s-warn-hover: #78350f;
+  --s-on-warn: #ffffff;
+  --s-warn-soft: rgb(245 158 11 / 0.13);
+  --s-danger: #9f1717;
+  --s-danger-soft: rgb(220 38 38 / 0.08);
+  --s-track: rgb(15 23 42 / 0.09);
+  --s-neutral: #5d6a80;
+  --s-scrim: rgb(15 23 42 / 0.42);
+  --s-shadow-panel: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 14px 32px -24px rgb(30 41 59 / 0.45);
+  --s-shadow-raised: 0 30px 70px -20px rgb(15 23 42 / 0.4);
+}
+
+/* Accents: dark glass first, then the darker steps the light theme needs. */
+:root,
+:root[data-accent="emerald"] {
+  --s-accent: #34d399;
+  --s-accent-fill: #34d399;
+  --s-accent-hover: #6ee7b7;
+  --s-on-accent: #032016;
+  --s-accent-soft: rgb(52 211 153 / 0.1);
+  --s-accent-glow: rgb(52 211 153 / 0.5);
+  --s-glow-a: rgb(16 185 129 / 0.15);
+}
+:root[data-accent="cyan"] {
+  --s-accent: #22d3ee;
+  --s-accent-fill: #22d3ee;
+  --s-accent-hover: #67e8f9;
+  --s-on-accent: #041a20;
+  --s-accent-soft: rgb(34 211 238 / 0.13);
+  --s-accent-glow: rgb(34 211 238 / 0.5);
+  --s-glow-a: rgb(6 182 212 / 0.15);
+}
+:root[data-accent="azure"] {
+  --s-accent: #7cb4ff;
+  --s-accent-fill: #7cb4ff;
+  --s-accent-hover: #a8cdff;
+  --s-on-accent: #06142e;
+  --s-accent-soft: rgb(96 165 250 / 0.08);
+  --s-accent-glow: rgb(96 165 250 / 0.5);
+  --s-glow-a: rgb(59 130 246 / 0.17);
+}
+:root[data-accent="violet"] {
+  --s-accent: #bba6ff;
+  --s-accent-fill: #bba6ff;
+  --s-accent-hover: #d4c6ff;
+  --s-on-accent: #170b36;
+  --s-accent-soft: rgb(167 139 250 / 0.1);
+  --s-accent-glow: rgb(167 139 250 / 0.5);
+  --s-glow-a: rgb(139 92 246 / 0.17);
+}
+:root[data-accent="pink"] {
+  --s-accent: #f9a0cd;
+  --s-accent-fill: #f9a0cd;
+  --s-accent-hover: #fbc2df;
+  --s-on-accent: #2f0819;
+  --s-accent-soft: rgb(244 114 182 / 0.13);
+  --s-accent-glow: rgb(244 114 182 / 0.5);
+  --s-glow-a: rgb(236 72 153 / 0.14);
+}
+
+:root[data-theme="light"],
+:root[data-theme="light"][data-accent="emerald"] {
+  --s-accent: #04654a;
+  --s-accent-fill: #046c4e;
+  --s-accent-hover: #03543d;
+  --s-on-accent: #ffffff;
+  --s-accent-soft: rgb(16 185 129 / 0.13);
+  --s-accent-glow: rgb(16 185 129 / 0.45);
+  --s-glow-a: rgb(16 185 129 / 0.12);
+}
+:root[data-theme="light"][data-accent="cyan"] {
+  --s-accent: #0a5f74;
+  --s-accent-fill: #0e6a80;
+  --s-accent-hover: #0a5468;
+  --s-on-accent: #ffffff;
+  --s-accent-soft: rgb(6 182 212 / 0.13);
+  --s-accent-glow: rgb(6 182 212 / 0.45);
+  --s-glow-a: rgb(6 182 212 / 0.12);
+}
+:root[data-theme="light"][data-accent="azure"] {
+  --s-accent: #1a46c4;
+  --s-accent-fill: #1d4ed8;
+  --s-accent-hover: #1a3fae;
+  --s-on-accent: #ffffff;
+  --s-accent-soft: rgb(59 130 246 / 0.12);
+  --s-accent-glow: rgb(59 130 246 / 0.45);
+  --s-glow-a: rgb(59 130 246 / 0.12);
+}
+:root[data-theme="light"][data-accent="violet"] {
+  --s-accent: #6021c4;
+  --s-accent-fill: #6d28d9;
+  --s-accent-hover: #5b21b6;
+  --s-on-accent: #ffffff;
+  --s-accent-soft: rgb(139 92 246 / 0.12);
+  --s-accent-glow: rgb(139 92 246 / 0.45);
+  --s-glow-a: rgb(139 92 246 / 0.12);
+}
+:root[data-theme="light"][data-accent="pink"] {
+  --s-accent: #9f1458;
+  --s-accent-fill: #b0155f;
+  --s-accent-hover: #93114f;
+  --s-on-accent: #ffffff;
+  --s-accent-soft: rgb(236 72 153 / 0.11);
+  --s-accent-glow: rgb(236 72 153 / 0.45);
+  --s-glow-a: rgb(236 72 153 / 0.1);
+}
+
+/* Reduce transparency (the switch, or Windows' own setting): solid surfaces, no glows. */
+:root[data-transparency="reduced"] {
+  --s-glow-a: rgb(0 0 0 / 0);
+  --s-glow-b: rgb(0 0 0 / 0);
+  --s-rail: #0c111d;
+  --s-surface: #111725;
+  --s-surface-2: rgb(255 255 255 / 0.045);
+  --s-raised: #161d2e;
+  --s-scrim: rgb(2 4 9 / 0.84);
+}
+:root[data-theme="light"][data-transparency="reduced"] {
+  --s-glow-a: rgb(0 0 0 / 0);
+  --s-glow-b: rgb(0 0 0 / 0);
+  --s-rail: #f7f9fc;
+  --s-surface: #ffffff;
+  --s-surface-2: rgb(15 23 42 / 0.04);
+  --s-raised: #ffffff;
+  --s-scrim: rgb(15 23 42 / 0.62);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  html {
+    background-color: var(--s-canvas);
+  }
+
+  body {
+    @apply font-sans text-ink antialiased;
+    /* Two still glows behind the panels. Painted once: nothing here animates. */
+    background:
+      radial-gradient(60rem 40rem at 12% -8%, var(--s-glow-a), transparent 70%),
+      radial-gradient(56rem 44rem at 105% 105%, var(--s-glow-b), transparent 70%),
+      var(--s-canvas);
+    overflow: hidden;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--s-accent);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--s-accent-soft);
+  }
+
+  code {
+    @apply font-mono text-[0.92em];
+  }
+
+  select option {
+    background: var(--s-raised);
+    color: var(--s-ink);
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--s-line-strong) transparent;
+  }
+}
+
+@layer components {
+  /* Page entrance: the header and each block of a page follow one another in. */
+  .page > * {
+    animation: var(--animate-rise);
+  }
+  .page > :nth-child(2),
+  .stagger > :nth-child(2) {
+    animation-delay: 50ms;
+  }
+  .page > :nth-child(3),
+  .stagger > :nth-child(3) {
+    animation-delay: 100ms;
+  }
+  .page > :nth-child(4),
+  .stagger > :nth-child(4) {
+    animation-delay: 150ms;
+  }
+  .page > :nth-child(5),
+  .stagger > :nth-child(5) {
+    animation-delay: 190ms;
+  }
+  .page > :nth-child(n + 6),
+  .stagger > :nth-child(n + 6) {
+    animation-delay: 220ms;
+  }
+  .stagger > * {
+    animation: var(--animate-rise);
+  }
+
+  /* Colour samples in the accent picker (Settings). They follow the theme, not the current accent. */
+  .swatch-emerald {
+    background: #10b981;
+  }
+  .swatch-cyan {
+    background: #06b6d4;
+  }
+  .swatch-azure {
+    background: #3b82f6;
+  }
+  .swatch-violet {
+    background: #8b5cf6;
+  }
+  .swatch-pink {
+    background: #ec4899;
+  }
+}
+
+:root[data-transparency="reduced"] * {
+  backdrop-filter: none !important;
+}
+
+/* Reduce motion (the switch, or Windows' "animation effects" off). Spinners keep turning,
+   slowly: they are the only sign that something is still working. */
+:root[data-motion="reduced"] *,
+:root[data-motion="reduced"] *::before,
+:root[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+:root[data-motion="reduced"] .animate-spin {
+  animation-duration: 2.4s !important;
+  animation-iteration-count: infinite !important;
 }

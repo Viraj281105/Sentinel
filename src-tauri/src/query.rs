@@ -356,6 +356,25 @@ mod tests {
 
     const MB: usize = 1024 * 1024;
 
+    /// The one-click searches the UI offers (the same file it reads). Each must be a query
+    /// this schema accepts, in the categories Sentinel really classifies into, so a button
+    /// can never ask something the app refuses.
+    #[test]
+    fn every_ready_made_search_in_the_ui_is_a_valid_query() {
+        #[derive(serde::Deserialize)]
+        struct Ready {
+            label: String,
+            query: serde_json::Value,
+        }
+        let file = include_str!("../../src/lib/readySearches.json");
+        let searches: Vec<Ready> = serde_json::from_str(file).unwrap();
+        assert!(searches.len() >= 5);
+        for s in searches {
+            let q = parse_query(&s.query.to_string(), &vocabulary());
+            assert!(q.is_ok(), "{}: {q:?}", s.label);
+        }
+    }
+
     fn put(path: &Path, bytes: usize) {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, vec![3u8; bytes]).unwrap();
@@ -427,7 +446,7 @@ mod tests {
         assert!(r.not_applied.is_empty());
         assert!(
             r.description
-                .starts_with("Folders, in the categories developerDependencies")
+                .starts_with("Folders, in the categories developer dependencies")
         );
     }
 

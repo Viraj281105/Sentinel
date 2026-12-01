@@ -3,7 +3,9 @@ import type { ReactNode } from "react";
 import type { DriveTrend } from "../bindings/DriveTrend";
 import type { Drive } from "../bindings/Drive";
 import type { DriveKind } from "../bindings/DriveKind";
+import { cx } from "../lib/cx";
 import { formatBytes, formatDate, formatDelta, percent } from "../lib/format";
+import { Badge, Card, Meter, Note, Stat } from "./ui";
 
 const KIND: Record<DriveKind, { label: string; icon: typeof HardDrive }> = {
   fixed: { label: "Local disk", icon: HardDrive },
@@ -34,90 +36,66 @@ function statusText(d: Drive): string | null {
   }
 }
 
-/** Usage meter. Fill = accent, or warning when low; track = lighter step of the same ramp. */
-function UsageMeter({ used, total, low, name }: { used: number; total: number; low: boolean; name: string }) {
-  const pct = percent(used, total);
-  return (
-    <div
-      role="meter"
-      aria-label={`${name} used space`}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(pct)}
-      aria-valuetext={`${Math.round(pct)}% used`}
-      className={`h-2 overflow-hidden rounded-full ${
-        low ? "bg-amber-100 dark:bg-amber-950" : "bg-emerald-100 dark:bg-emerald-950"
-      }`}
-    >
-      <div
-        className={`h-full rounded-full ${low ? "bg-amber-500 dark:bg-amber-400" : "bg-emerald-600 dark:bg-emerald-400"}`}
-        style={{ width: `${pct}%` }}
-      />
-    </div>
-  );
-}
-
 export function DriveCard({ drive, action, trend }: { drive: Drive; action?: ReactNode; trend?: DriveTrend }) {
   const { icon: Icon, label: kindLabel } = KIND[drive.kind];
   const name = driveName(drive);
   const space = drive.space;
   const note = statusText(drive);
+  const used = space ? percent(space.usedBytes, space.totalBytes) : 0;
   return (
-    <article className="rounded-lg border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+    <Card as="article" className="p-5">
       <header className="mb-4 flex items-start gap-3">
-        <Icon className="mt-0.5 size-5 shrink-0 text-slate-400" aria-hidden />
+        <span
+          className={cx(
+            "flex size-10 shrink-0 items-center justify-center rounded-control",
+            space?.lowSpace ? "bg-warn-soft text-warn" : "bg-accent-soft text-accent",
+          )}
+        >
+          <Icon className="size-5" aria-hidden />
+        </span>
         <div className="min-w-0 flex-1">
-          <h3 className="truncate font-medium">{name}</h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <h3 className="truncate font-semibold">{name}</h3>
+          <p className="text-xs text-ink-3">
             {[kindLabel, drive.fileSystem, drive.isSystem ? "Windows installed here" : null]
               .filter(Boolean)
               .join(" · ")}
           </p>
         </div>
         {space?.lowSpace && (
-          <span className="flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-            <AlertTriangle className="size-3.5" aria-hidden />
+          <Badge tone="warn" icon={AlertTriangle}>
             Low space
-          </span>
+          </Badge>
         )}
         {action}
       </header>
       {space ? (
         <>
-          <UsageMeter used={space.usedBytes} total={space.totalBytes} low={space.lowSpace} name={name} />
-          <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
-            <div>
-              <dt className="text-xs text-slate-500 dark:text-slate-400">Free</dt>
-              <dd className="font-semibold tabular-nums">{formatBytes(space.freeBytes)}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-slate-500 dark:text-slate-400">Used</dt>
-              <dd className="tabular-nums">
-                {formatBytes(space.usedBytes)}{" "}
-                <span className="text-slate-500 dark:text-slate-400">
-                  ({Math.round(percent(space.usedBytes, space.totalBytes))}%)
-                </span>
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-slate-500 dark:text-slate-400">Capacity</dt>
-              <dd className="tabular-nums">{formatBytes(space.totalBytes)}</dd>
-            </div>
+          <Meter
+            percent={used}
+            tone={space.lowSpace ? "warn" : "accent"}
+            label={`${name} used space`}
+            valueText={`${Math.round(used)}% used`}
+            className="!h-2.5"
+          />
+          <dl className="mt-3 grid grid-cols-3 gap-2">
+            <Stat label="Free" value={formatBytes(space.freeBytes)} />
+            <Stat label="Used" value={formatBytes(space.usedBytes)} detail={`(${Math.round(used)}%)`} />
+            <Stat label="Capacity" value={formatBytes(space.totalBytes)} />
           </dl>
           {trend && (
-            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+            <Note fine className="mt-3">
               Free space {formatDelta(trend.freeChangeBytes)} since {formatDate(trend.sinceMs)}
-            </p>
+            </Note>
           )}
           {space.availableBytes < space.freeBytes && (
-            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+            <Note fine className="mt-2">
               {formatBytes(space.availableBytes)} available to you (disk quota applies).
-            </p>
+            </Note>
           )}
         </>
       ) : (
-        <p className="text-sm text-slate-500 dark:text-slate-400">{note}</p>
+        <Note>{note}</Note>
       )}
-    </article>
+    </Card>
   );
 }

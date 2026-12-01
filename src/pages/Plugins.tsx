@@ -1,10 +1,10 @@
 import { open } from "@tauri-apps/plugin-dialog";
-import { Puzzle } from "lucide-react";
+import { FileSearch, Puzzle } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import type { Inspection } from "../bindings/Inspection";
 import type { PluginSummary } from "../bindings/PluginSummary";
 import { PluginApproval } from "../components/PluginApproval";
-import { ErrorNote, Loading, PageHeader, Panel } from "../components/ui";
+import { Button, EmptyState, ErrorNote, Loading, Note, PageHeader, Panel, Rows } from "../components/ui";
 import { formatDateTime, formatDays } from "../lib/format";
 import { describeError, ipc } from "../lib/ipc";
 import { RISK } from "../lib/risk";
@@ -27,63 +27,52 @@ function PluginCard({
       onError(describeError(e));
     }
   };
-  const btn =
-    "rounded-md border border-slate-300 px-3 py-1 text-sm hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800";
   return (
-    <Panel title={plugin.problem ? "Not in use" : plugin.enabled ? "On" : "Off"}>
-      <div className="space-y-2 text-sm">
+    <Panel title={plugin.problem ? "Not in use" : plugin.enabled ? "On" : "Off"} icon={Puzzle}>
+      <div className="space-y-3 text-sm">
         <div className="flex items-start gap-3">
-          <div className="flex-1">
-            <h3 className="text-base font-medium">{plugin.name}</h3>
-            <p className="text-slate-500">
+          <div className="min-w-0 flex-1 wrap-anywhere">
+            <h3 className="text-base font-semibold tracking-[-0.01em]">{plugin.name}</h3>
+            <p className="mt-0.5 text-xs leading-relaxed text-ink-3">
               by {plugin.author || "unknown"} · version {plugin.version} · approved{" "}
               {plugin.approvedAtMs ? formatDateTime(plugin.approvedAtMs) : "—"} · fingerprint{" "}
-              <span className="font-mono text-xs">{plugin.sha256.slice(0, 12)}…</span>
+              <span className="font-mono">{plugin.sha256.slice(0, 12)}…</span>
             </p>
           </div>
           {!plugin.problem && (
-            <button
-              type="button"
-              className={btn}
-              onClick={() => void run(() => ipc.pluginSetEnabled(plugin.id, !plugin.enabled))}
-            >
+            <Button onClick={() => void run(() => ipc.pluginSetEnabled(plugin.id, !plugin.enabled))}>
               {plugin.enabled ? "Switch off" : "Switch on"}
-            </button>
+            </Button>
           )}
           {confirmRemove ? (
             <>
-              <button
-                type="button"
-                className="rounded-md bg-red-600 px-3 py-1 text-sm font-medium text-white hover:bg-red-700"
-                onClick={() => void run(() => ipc.pluginRemove(plugin.id))}
-              >
+              <Button variant="danger" onClick={() => void run(() => ipc.pluginRemove(plugin.id))}>
                 Remove
-              </button>
-              <button type="button" className={btn} onClick={() => setConfirmRemove(false)}>
-                Keep
-              </button>
+              </Button>
+              <Button onClick={() => setConfirmRemove(false)}>Keep</Button>
             </>
           ) : (
-            <button type="button" className={btn} onClick={() => setConfirmRemove(true)}>
+            <Button variant="ghost" onClick={() => setConfirmRemove(true)}>
               Remove…
-            </button>
+            </Button>
           )}
         </div>
         {confirmRemove && (
-          <p className="text-slate-500">
+          <Note className="animate-fade">
             Removing a plugin only forgets it. Anything already moved to quarantine stays there and can still be
             restored.
-          </p>
+          </Note>
         )}
         {plugin.problem && <ErrorNote message={plugin.problem} />}
-        <ul className="space-y-1 text-slate-600 dark:text-slate-300">
+        <Rows className="text-ink-2 wrap-anywhere">
           {plugin.providers.map((p) => (
-            <li key={p.id}>
-              <span className="font-medium">{p.name}</span>: <span className="font-mono text-xs">{p.root ?? "—"}</span>{" "}
-              · {RISK[p.risk]} · items unchanged for {formatDays(p.minAgeDays)}
+            <li key={p.id} className="py-2">
+              <span className="font-medium text-ink">{p.name}</span>:{" "}
+              <span className="font-mono text-xs">{p.root ?? "—"}</span> · {RISK[p.risk]} · items unchanged for{" "}
+              {formatDays(p.minAgeDays)}
             </li>
           ))}
-        </ul>
+        </Rows>
       </div>
     </Panel>
   );
@@ -143,7 +132,7 @@ export function Plugins() {
       <div className="space-y-4">
         {error && <ErrorNote message={error} />}
         {inspection ? (
-          <Panel title="Review before approving">
+          <Panel title="Review before approving" icon={FileSearch} className="animate-rise">
             <PluginApproval
               inspection={inspection}
               busy={busy}
@@ -152,26 +141,19 @@ export function Plugins() {
             />
           </Panel>
         ) : (
-          <Panel title="Add a plugin">
-            <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">
-              Choosing a file only reads it and shows what it would do; nothing is installed until you approve it on the
-              next screen. A plugin cannot lower any protection, risk or age limit, and anything it offers still needs
-              your confirmation before it is moved.
-            </p>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void choose()}
-              className="flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-40"
-            >
-              <Puzzle className="size-4" aria-hidden />
+          <Panel
+            title="Add a plugin"
+            icon={Puzzle}
+            description="Choosing a file only reads it and shows what it would do; nothing is installed until you approve it on the next screen. A plugin cannot lower any protection, risk or age limit, and anything it offers still needs your confirmation before it is moved."
+          >
+            <Button variant="primary" icon={Puzzle} busy={busy} disabled={busy} onClick={() => void choose()}>
               Choose a plugin file…
-            </button>
+            </Button>
           </Panel>
         )}
         {plugins === null && !error && <Loading />}
         {plugins?.length === 0 && !inspection && (
-          <p className="text-sm text-slate-500">No plugins are installed. Sentinel works fully without any.</p>
+          <EmptyState icon={Puzzle}>No plugins are installed. Sentinel works fully without any.</EmptyState>
         )}
         {plugins?.map((p) => (
           <PluginCard key={p.id} plugin={p} onChange={load} onError={setError} />

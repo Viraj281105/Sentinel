@@ -1,16 +1,60 @@
-import { Eye, Info, ShieldCheck } from "lucide-react";
+import {
+  AppWindow,
+  Boxes,
+  CircleHelp,
+  Container,
+  Eye,
+  FileClock,
+  FolderOpen,
+  Gamepad2,
+  Globe,
+  Hammer,
+  Package,
+  Puzzle,
+  ScrollText,
+  ShieldCheck,
+  SquareTerminal,
+  Wrench,
+  type LucideIcon,
+} from "lucide-react";
 import { useState } from "react";
+import type { Category } from "../bindings/Category";
 import type { PreviewResponse } from "../bindings/PreviewResponse";
 import type { ProviderInfo } from "../bindings/ProviderInfo";
 import { RecoveryPlanPanel } from "../components/RecoveryPlanPanel";
 import { PreviewResult } from "../components/PreviewResult";
 import { QuarantinePanel } from "../components/QuarantinePanel";
-import { ErrorNote, Loading, PageHeader, Panel } from "../components/ui";
+import { Button, Card, ErrorNote, Loading, PageHeader, Panel, Warning, type Tone } from "../components/ui";
 import { CATEGORY } from "../lib/categories";
+import { cx } from "../lib/cx";
 import { formatDays } from "../lib/format";
 import { describeError, ipc } from "../lib/ipc";
-import { RISK } from "../lib/risk";
+import { RISK, RISK_TONE } from "../lib/risk";
 import { useCommand } from "../lib/useCommand";
+
+const CATEGORY_ICON: Record<Category, LucideIcon> = {
+  windows: AppWindow,
+  applications: AppWindow,
+  developerTools: Wrench,
+  developerDependencies: Boxes,
+  packageCaches: Package,
+  buildArtifacts: Hammer,
+  containers: Container,
+  wsl: SquareTerminal,
+  browsers: Globe,
+  games: Gamepad2,
+  logs: ScrollText,
+  temporaryFiles: FileClock,
+  userData: FolderOpen,
+  unknown: CircleHelp,
+};
+
+const RISK_TEXT: Record<Tone, string> = {
+  accent: "text-accent",
+  neutral: "text-ink-2",
+  warn: "text-warn",
+  danger: "text-danger",
+};
 
 function ProviderCard({ info, onMoved }: { info: ProviderInfo; onMoved: () => void }) {
   const [state, setState] = useState<
@@ -25,32 +69,29 @@ function ProviderCard({ info, onMoved }: { info: ProviderInfo; onMoved: () => vo
     }
   };
   return (
-    <Panel title={info.plugin ? `Plugin: ${info.plugin.pluginName} by ${info.plugin.author}` : CATEGORY[info.category].label}>
+    <Panel
+      title={info.plugin ? `Plugin: ${info.plugin.pluginName} by ${info.plugin.author}` : CATEGORY[info.category].label}
+      icon={info.plugin ? Puzzle : CATEGORY_ICON[info.category]}
+    >
       <div className="flex items-start gap-4">
-        <div className="flex-1 space-y-1.5 text-sm">
-          <h3 className="text-base font-medium">{info.name}</h3>
-          <p className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400">
-            <ShieldCheck className="size-3.5" aria-hidden />
+        <div className="min-w-0 flex-1 space-y-1.5 text-sm wrap-anywhere">
+          <h3 className="text-base font-semibold tracking-[-0.01em]">{info.name}</h3>
+          <p className={cx("flex items-center gap-1.5 text-xs font-medium", RISK_TEXT[RISK_TONE[info.risk]])}>
+            <ShieldCheck className="size-3.5 shrink-0" aria-hidden />
             {RISK[info.risk]} · only items unchanged for {formatDays(info.minAgeDays)}
           </p>
-          <p className="text-slate-600 dark:text-slate-300">{info.description}</p>
-          <p className="text-slate-500 dark:text-slate-400">{info.onRemoval}</p>
+          <p className="text-ink-2">{info.description}</p>
+          <p className="text-ink-3">{info.onRemoval}</p>
           {info.note && (
-            <p className="text-amber-700 dark:text-amber-300">
+            <Warning>
               {info.canClean ? "" : "Analysis only. "}
               {info.note}
-            </p>
+            </Warning>
           )}
         </div>
-        <button
-          type="button"
-          onClick={() => void run()}
-          disabled={state.s === "loading"}
-          className="flex shrink-0 items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-40"
-        >
-          <Eye className="size-4" aria-hidden />
+        <Button icon={Eye} onClick={() => void run()} disabled={state.s === "loading"}>
           {state.s === "done" ? "Preview again" : "Preview"}
-        </button>
+        </Button>
       </div>
       {state.s === "loading" && (
         <div className="mt-4">
@@ -81,26 +122,26 @@ export function Cleanup() {
   return (
     <>
       <PageHeader title="Cleanup" subtitle="See exactly what a cleanup would remove, and why." />
-      <div className="mb-4 flex items-start gap-3 rounded-lg border border-slate-200 bg-white p-4 text-sm dark:border-slate-800 dark:bg-slate-900">
-        <Info className="mt-0.5 size-4 shrink-0 text-slate-400" aria-hidden />
-        <div className="space-y-1 text-slate-600 dark:text-slate-300">
-          <p>
-            <span className="font-medium">Nothing is removed without your confirmation.</span> A preview only reads
-            folder listings and file dates. When you confirm, items move to a private quarantine folder on the same
-            drive, where you can restore them for 14 days; after that they are deleted permanently.
+      <Card className="mb-4 flex items-start gap-3 p-4 text-sm">
+        <ShieldCheck className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden />
+        <div className="min-w-0 flex-1 space-y-1">
+          <p className="text-ink-2">
+            <span className="font-semibold text-ink">Nothing is removed without your confirmation.</span> A preview only
+            reads folder listings and file dates. When you confirm, items move to a private quarantine folder on the
+            same drive, where you can restore them for 14 days; after that they are deleted permanently.
           </p>
-          <p className="text-slate-500 dark:text-slate-400">
+          <p className="text-xs leading-relaxed text-ink-3">
             Files in use are skipped. Which programs or projects an item belongs to is not shown yet.
           </p>
         </div>
-      </div>
+      </Card>
       <div className="mb-4">
         <RecoveryPlanPanel onMoved={() => setVersion((v) => v + 1)} />
       </div>
       {providers.status === "loading" && <Loading />}
       {providers.status === "error" && <ErrorNote message={providers.message} />}
       {providers.status === "ok" && (
-        <div className="space-y-4">
+        <div className="stagger space-y-4">
           {providers.data.map((p) => (
             <ProviderCard key={p.id} info={p} onMoved={() => setVersion((v) => v + 1)} />
           ))}

@@ -118,7 +118,7 @@ Crates are created only when their first real feature lands (no empty scaffoldin
 
 - Thin shell: `AppState` holds the log directory and a `Policy` built once at startup.
 - Commands (`src-tauri/src/commands/`): `app_info`, `protected_locations`, `list_drives`,
-  `drive_trends`, `start_scan`, `cancel_scan`, `scan_status`, `scan_listing`,
+  `drive_trends`, `drive_history`, `start_scan`, `cancel_scan`, `scan_status`, `scan_listing`,
   `scan_largest_files`, `cleanup_providers`, `cleanup_preview` (dry-run only), `project_searches`,
   `find_projects`, `remove_project_search`, `audit_log`, `audit_verify`, `cleanup_run`,
   `quarantine_contents`, `quarantine_restore`, `project_cleanup_preview`,
@@ -469,10 +469,14 @@ the exact preview checks per item, and `sentinel-safety` gained
 
 ### Implemented: frontend (`src/`)
 
-React 19 + TypeScript (strict) + Vite + Tailwind 4, `lucide-react` icons. No component
-library yet; one will be chosen when real data tables/charts arrive (Phase 2). Pages
-without a backend render `NotImplemented` with their roadmap phase and no data. Tests
-use Vitest + Testing Library with `@tauri-apps/api/mocks` at the IPC boundary only.
+React 19 + TypeScript (strict) + Vite + Tailwind 4, `lucide-react` icons, bundled Geist fonts.
+No component or animation library: colour, type, radius, elevation and motion tokens are in
+`src/index.css`, shared primitives in `src/components/ui.tsx`, the two large charts in
+`src/components/charts.tsx` (docs/adr/0002-dark-glass-interface.md). Themes (dark glass,
+light, follow Windows) are kept in `localStorage` and applied before the first paint by
+`public/theme-boot.js`. Pages without a backend render `NotImplemented` with their roadmap
+phase and no data. Tests use Vitest + Testing Library with `@tauri-apps/api/mocks` at the IPC
+boundary only.
 
 ## 3. Key design decisions
 

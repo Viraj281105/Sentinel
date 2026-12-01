@@ -1,8 +1,8 @@
-import { ScanSearch } from "lucide-react";
+import { ChartPie, HardDrive, ScanSearch } from "lucide-react";
 import { DriveCard } from "../components/DriveCard";
 import { FreshnessBanner } from "../components/FreshnessBanner";
 import { ScanProgressView, ScanResults } from "../components/ScanResults";
-import { ErrorNote, Loading, PageHeader, Panel } from "../components/ui";
+import { Button, EmptyState, ErrorNote, Loading, PageHeader, Panel } from "../components/ui";
 import { ipc } from "../lib/ipc";
 import { useCommand } from "../lib/useCommand";
 import { useScan } from "../lib/useScan";
@@ -23,9 +23,9 @@ export function Storage() {
       {drives.status === "error" && <ErrorNote message={drives.message} />}
       {drives.status === "ok" &&
         (drives.data.length === 0 ? (
-          <p className="text-sm text-slate-500">Windows reported no drives.</p>
+          <EmptyState icon={HardDrive}>Windows reported no drives.</EmptyState>
         ) : (
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {drives.data.map((d) => (
               <DriveCard
                 key={d.root}
@@ -33,16 +33,16 @@ export function Storage() {
                 trend={trends.status === "ok" ? trends.data.find((t) => t.root === d.root) : undefined}
                 action={
                   d.status.state === "ready" && (
-                    <button
-                      type="button"
+                    <Button
+                      variant={d.isSystem ? "primary" : "secondary"}
+                      size="sm"
+                      icon={ScanSearch}
                       disabled={busy}
                       onClick={() => void start(d.root)}
                       aria-label={`Analyze ${d.root}`}
-                      className="flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      <ScanSearch className="size-4" aria-hidden />
                       Analyze
-                    </button>
+                    </Button>
                   )
                 }
               />
@@ -63,11 +63,11 @@ export function Storage() {
         )}
         {!scan.running && scan.last && <ScanResults last={scan.last} />}
         {scan.loaded && !scan.running && !scan.last && (
-          <Panel title="What is using the space">
-            <p className="text-sm text-slate-500 dark:text-slate-400">
+          <Panel title="What is using the space" icon={ChartPie}>
+            <EmptyState icon={ScanSearch}>
               Choose Analyze on a drive to see which folders and files use its space. Analysis only
               reads folder listings; it never opens file contents or changes anything.
-            </p>
+            </EmptyState>
           </Panel>
         )}
       </div>
