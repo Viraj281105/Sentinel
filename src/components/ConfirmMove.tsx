@@ -42,7 +42,10 @@ export function ConfirmMove({ providerName, items, busy, onConfirm, onCancel }: 
         Each item is checked again just before it moves. Anything that changed since this preview, gained a protected
         file, or is in use by a program is left where it is.
       </Callout>
-      <Rows className="mt-3 min-h-0 flex-1 overflow-y-auto rounded-control border border-line bg-surface-2 text-sm">
+      <Rows
+        focusable
+        className="mt-3 min-h-0 flex-1 overflow-y-auto rounded-control border border-line bg-surface-2 text-sm"
+      >
         {items.map((i) => (
           <li key={i.path} className="flex items-center gap-3 px-3 py-1.5">
             <PathText path={i.path} className="w-0 flex-1" />

@@ -77,3 +77,13 @@ describe("Software page", () => {
     expect(screen.getByText("No programs match.")).toBeInTheDocument();
   });
 });
+
+describe("Software page, one of each", () => {
+  it("speaks in the singular", async () => {
+    mockIPC(() => ({ ...inventory, software: [app("Alpha")], skipped: 1, storeSkipped: 1 }));
+    render(<Software />);
+    expect(await screen.findByRole("heading", { name: "1 program" })).toBeInTheDocument();
+    expect(screen.getByText(/1 update, system component or nameless entry was left out\./)).toBeInTheDocument();
+    expect(screen.getByText(/1 language pack, older version or unreadable entry was left out\./)).toBeInTheDocument();
+  });
+});

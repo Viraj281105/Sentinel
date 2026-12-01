@@ -2,6 +2,7 @@
 // change of look happens here and in index.css. Colours are tokens (see index.css).
 import { AlertTriangle, CircleAlert, Info, Loader2, type LucideIcon } from "lucide-react";
 import {
+  useEffect,
   useId,
   useRef,
   type ButtonHTMLAttributes,
@@ -9,6 +10,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
   type Ref,
+  type RefObject,
   type SelectHTMLAttributes,
 } from "react";
 import { createPortal } from "react-dom";
@@ -104,14 +106,21 @@ export function Panel({
 export function Rows({
   children,
   ordered = false,
+  focusable = false,
   className,
 }: {
   children: ReactNode;
   ordered?: boolean;
+  /** For a list that scrolls on its own, so the keyboard can reach and scroll it. */
+  focusable?: boolean;
   className?: string;
 }) {
   const Tag = ordered ? "ol" : "ul";
-  return <Tag className={cx("divide-y divide-line", className)}>{children}</Tag>;
+  return (
+    <Tag tabIndex={focusable ? 0 : undefined} className={cx("divide-y divide-line", className)}>
+      {children}
+    </Tag>
+  );
 }
 
 /** Classes for a whole row that is itself a button. */
@@ -539,10 +548,50 @@ export function Fact({ term, children, className }: { term: string; children: Re
 
 // ---- Dialog ---------------------------------------------------------------------------
 
+const FOCUSABLE =
+  'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+
+/** Keeps Tab inside `box` while it is open, then puts focus back where it was. */
+function useModalFocus(box: RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    // Where focus was, then everything around it, in case it is gone by the time this closes.
+    const from: HTMLElement[] = [];
+    for (let e = document.activeElement; e instanceof HTMLElement && e !== document.body; e = e.parentElement) {
+      from.push(e);
+    }
+    function onKeyDown(e: globalThis.KeyboardEvent) {
+      const dialog = box.current;
+      if (e.key !== "Tab" || !dialog) return;
+      const inside = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)];
+      const first = inside[0];
+      const last = inside[inside.length - 1];
+      const at = document.activeElement;
+      // A button that became disabled drops focus outside; bring it back in.
+      const outside = !dialog.contains(at) || at === dialog;
+      if (!first || !last) {
+        e.preventDefault();
+        dialog.focus();
+      } else if (outside || at === (e.shiftKey ? first : last)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      const back = from.find((e) => e.isConnected);
+      if (!back) return;
+      // A surrounding block cannot take focus unless told it may.
+      if (back !== from[0] && !back.hasAttribute("tabindex")) back.tabIndex = -1;
+      back.focus();
+    };
+  }, [box]);
+}
+
 /**
- * A modal surface over a blurred page. It is only the look and the ARIA wiring; the caller
- * decides where focus goes and what closes it. Rendered into `document.body`, so no
- * animated or blurred ancestor can trap its position.
+ * A modal surface over a blurred page: the look, the ARIA wiring, Tab kept inside and focus
+ * returned on closing. The caller decides where focus starts and what closes it. Rendered
+ * into `document.body`, so no animated or blurred ancestor can trap its position.
  */
 export function Dialog({
   title,
@@ -554,9 +603,13 @@ export function Dialog({
   className?: string;
 }) {
   const titleId = useId();
+  const box = useRef<HTMLDivElement>(null);
+  useModalFocus(box);
   return createPortal(
     <div className="fixed inset-0 z-50 flex animate-fade items-center justify-center bg-scrim p-6 backdrop-blur-sm">
       <div
+        ref={box}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

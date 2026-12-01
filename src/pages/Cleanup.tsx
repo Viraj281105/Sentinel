@@ -21,6 +21,7 @@ import { useState } from "react";
 import type { Category } from "../bindings/Category";
 import type { PreviewResponse } from "../bindings/PreviewResponse";
 import type { ProviderInfo } from "../bindings/ProviderInfo";
+import { ByPlugin } from "../components/ByPlugin";
 import { RecoveryPlanPanel } from "../components/RecoveryPlanPanel";
 import { PreviewResult } from "../components/PreviewResult";
 import { QuarantinePanel } from "../components/QuarantinePanel";
@@ -75,13 +76,24 @@ function ProviderCard({ info, onMoved }: { info: ProviderInfo; onMoved: () => vo
     >
       <div className="flex items-start gap-4">
         <div className="min-w-0 flex-1 space-y-1.5 text-sm wrap-anywhere">
-          <h3 className="text-base font-semibold tracking-[-0.01em]">{info.name}</h3>
+          <h3 className="text-base font-semibold tracking-[-0.01em]">
+            {info.plugin ? <ByPlugin inline>{info.name}</ByPlugin> : info.name}
+          </h3>
           <p className={cx("flex items-center gap-1.5 text-xs font-medium", RISK_TEXT[RISK_TONE[info.risk]])}>
             <ShieldCheck className="size-3.5 shrink-0" aria-hidden />
             {RISK[info.risk]} · only items unchanged for {formatDays(info.minAgeDays)}
           </p>
-          <p className="text-ink-2">{info.description}</p>
-          <p className="text-ink-3">{info.onRemoval}</p>
+          {info.plugin ? (
+            <>
+              <ByPlugin>{info.description}</ByPlugin>
+              <ByPlugin>{info.onRemoval}</ByPlugin>
+            </>
+          ) : (
+            <>
+              <p className="text-ink-2">{info.description}</p>
+              <p className="text-ink-3">{info.onRemoval}</p>
+            </>
+          )}
           {info.note && (
             <Warning>
               {info.canClean ? "" : "Analysis only. "}

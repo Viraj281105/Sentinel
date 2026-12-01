@@ -44,7 +44,8 @@ pub struct StructuredQuery {
     pub limit: u32,
 }
 
-fn bytes_text(b: u64) -> String {
+/// A byte count as a short size, for sentences a person reads: "1.0 MB".
+pub fn bytes_text(b: u64) -> String {
     const UNITS: [&str; 6] = ["bytes", "KB", "MB", "GB", "TB", "PB"];
     let (mut v, mut u) = (b as f64, 0);
     while v >= 1024.0 && u < UNITS.len() - 1 {

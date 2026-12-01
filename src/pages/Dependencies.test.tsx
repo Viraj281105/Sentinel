@@ -63,3 +63,16 @@ describe("Dependencies page", () => {
     expect(await screen.findByText("No installed runtimes were found.")).toBeInTheDocument();
   });
 });
+
+describe("Dependencies page, one project without a stated version", () => {
+  it("speaks in the singular", async () => {
+    mockIPC(() => ({ ...graph, projectsWithoutRequirements: ["project:x"] }));
+    render(<Dependencies />);
+    await userEvent.click(screen.getByRole("button", { name: /Build graph/ }));
+    expect(
+      await screen.findByText(
+        /1\s+of your projects states no runtime version, so Sentinel does not guess which install it uses\./,
+      ),
+    ).toBeInTheDocument();
+  });
+});

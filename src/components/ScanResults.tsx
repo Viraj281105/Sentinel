@@ -32,7 +32,7 @@ import { ReadyMadeSearches } from "./ReadyMadeSearches";
 import { StaleFolders } from "./StaleFolders";
 import { FolderHistory, GrowthHistory } from "./GrowthHistory";
 import { cx } from "../lib/cx";
-import { formatBytes, formatDateTime, formatDelta, percent } from "../lib/format";
+import { countOf, formatBytes, formatDateTime, formatDelta, percent } from "../lib/format";
 import { describeError, ipc } from "../lib/ipc";
 import {
   Badge,
@@ -61,7 +61,7 @@ export function ScanProgressView({ run, onCancel }: { run: ScanProgressEvent; on
           <Spinner className="size-6" />
         </span>
         <p className="min-w-52 flex-1 text-xl font-semibold tracking-[-0.01em] tabular-nums" aria-live="polite">
-          {formatBytes(p.bytes)} counted in {count(p.files)} files and {count(p.dirs)} folders
+          {formatBytes(p.bytes)} counted in {countOf(p.files, "file")} and {countOf(p.dirs, "folder")}
           {p.problems > 0 && <span className="text-sm font-normal text-ink-3"> · {count(p.problems)} unreadable</span>}
         </p>
         <Button icon={X} onClick={() => onCancel(run.id)}>
@@ -78,8 +78,10 @@ function ScanSummary({ last }: { last: SavedScan }) {
   if (s.cancelled) notes.push("The analysis was cancelled, so totals are incomplete.");
   if (s.truncated) notes.push("A safety limit on depth or entry count was reached, so totals are incomplete.");
   if (s.accessDenied > 0)
-    notes.push(`${count(s.accessDenied)} folders could not be read without administrator rights and are not counted.`);
-  if (s.errors > 0) notes.push(`${count(s.errors)} folders could not be read because of errors.`);
+    notes.push(
+      `${countOf(s.accessDenied, "folder")} could not be read without administrator rights and ${s.accessDenied === 1 ? "is" : "are"} not counted.`,
+    );
+  if (s.errors > 0) notes.push(`${countOf(s.errors, "folder")} could not be read because of errors.`);
   const prev = last.previous;
   return (
     <div className="space-y-3">
@@ -88,11 +90,14 @@ function ScanSummary({ last }: { last: SavedScan }) {
         <span className="mr-1.5 text-5xl leading-tight font-semibold tracking-[-0.03em] text-accent tabular-nums [text-shadow:0_0_32px_var(--s-accent-glow)]">
           {formatBytes(s.totalBytes)}
         </span>{" "}
-        on disk in {count(s.files)} files and {count(s.dirs)} folders, analyzed in {(s.elapsedMs / 1000).toFixed(1)} s.
+        on disk in {countOf(s.files, "file")} and {countOf(s.dirs, "folder")}, analyzed in{" "}
+        {(s.elapsedMs / 1000).toFixed(1)} s.
         {s.linksSkipped > 0 && (
           <span className="text-ink-3">
             {" "}
-            {count(s.linksSkipped)} links (junctions and symlinks) were not followed.
+            {s.linksSkipped === 1
+              ? "1 link (junction or symlink) was not followed."
+              : `${count(s.linksSkipped)} links (junctions and symlinks) were not followed.`}
           </span>
         )}
       </p>
@@ -244,7 +249,7 @@ function Row({
   const cls = "flex items-center gap-3 px-2 py-2 text-sm";
   const tip = label
     ? `${child.name}: ${label.text}`
-    : `${child.name}: ${formatBytes(child.totalBytes)} in ${count(child.fileCount)} files`;
+    : `${child.name}: ${formatBytes(child.totalBytes)} in ${countOf(child.fileCount, "file")}`;
   return (
     <li>
       {openable ? (
@@ -261,14 +266,15 @@ function Row({
 }
 
 function FolderExplorer({ scanId }: { scanId: number }) {
-  const [node, setNode] = useState(0);
+  // A new object for every click, so a folder that failed to load can be asked for again.
+  const [wanted, setWanted] = useState({ node: 0 });
   const [listing, setListing] = useState<DirListing | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    ipc.scanListing(scanId, node).then(
+    ipc.scanListing(scanId, wanted.node).then(
       (l) => {
         if (!cancelled) {
           setListing(l);
@@ -282,12 +288,18 @@ function FolderExplorer({ scanId }: { scanId: number }) {
     return () => {
       cancelled = true;
     };
-  }, [node, scanId]);
+  }, [wanted, scanId]);
 
-  if (error) return <ErrorNote message={error} />;
-  if (!listing) return <Loading />;
+  if (!listing) return error ? <ErrorNote message={error} /> : <Loading />;
+  const open = (node: number) => setWanted({ node });
   return (
     <div>
+      {/* The folder still shown stays usable when another one could not be loaded. */}
+      {error && (
+        <div className="mb-2">
+          <ErrorNote message={error} />
+        </div>
+      )}
       <nav
         aria-label="Folder path"
         className="mb-2 flex flex-wrap items-center gap-1 rounded-control border border-line bg-surface-2 px-3 py-2 text-sm"
@@ -302,7 +314,7 @@ function FolderExplorer({ scanId }: { scanId: number }) {
                   {c.name}
                 </span>
               ) : (
-                <Button variant="link" onClick={() => setNode(c.id)}>
+                <Button variant="link" onClick={() => open(c.id)}>
                   <span className="truncate">{c.name}</span>
                 </Button>
               )}
@@ -328,7 +340,7 @@ function FolderExplorer({ scanId }: { scanId: number }) {
         </Button>
         {showHistory && (
           <div className="mt-2">
-            <FolderHistory key={`${scanId}:${node}`} scanId={scanId} node={node} />
+            <FolderHistory key={`${scanId}:${listing.node}`} scanId={scanId} node={listing.node} />
           </div>
         )}
       </div>
@@ -340,7 +352,7 @@ function FolderExplorer({ scanId }: { scanId: number }) {
             parentTotal={listing.totalBytes}
             parentRule={listing.classification?.rule ?? null}
             compared={listing.comparedTo !== null}
-            onOpen={() => setNode(c.id)}
+            onOpen={() => open(c.id)}
           />
         ))}
         {listing.filesHere > 0 && (
@@ -357,7 +369,8 @@ function FolderExplorer({ scanId }: { scanId: number }) {
         )}
         {listing.hiddenChildren > 0 && (
           <li className="px-2 py-2 text-sm text-ink-3">
-            {count(listing.hiddenChildren)} smaller folders ({formatBytes(listing.hiddenBytes)}) not listed individually
+            {countOf(listing.hiddenChildren, "smaller folder")} ({formatBytes(listing.hiddenBytes)}) not listed
+            individually
           </li>
         )}
         {listing.children.length === 0 && listing.filesHere === 0 && (

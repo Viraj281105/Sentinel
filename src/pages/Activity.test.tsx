@@ -101,3 +101,49 @@ describe("Activity page", () => {
     expect(await screen.findByText(/Nothing recorded yet/)).toBeInTheDocument();
   });
 });
+
+describe("Activity page, loading older entries", () => {
+  /** Answers the first page at once and each older page with whatever `older` returns. */
+  function backendWith(older: () => unknown) {
+    const calls: unknown[] = [];
+    mockIPC((cmd, args) => {
+      if (cmd === "cleanup_providers") return [];
+      if (cmd === "audit_verify") return intact;
+      if (cmd === "audit_log") {
+        calls.push(args);
+        const { before } = args as { before: number | null };
+        return before === null ? Array.from({ length: 50 }, (_, i) => entry(60 - i)) : older();
+      }
+      throw new Error(`unexpected command ${cmd}`);
+    });
+    return calls;
+  }
+  const button = () => screen.getByRole("button", { name: "Load older entries" });
+
+  it("asks once, however often the button is pressed while it is loading", async () => {
+    let release: (page: AuditEntry[]) => void = () => {};
+    const calls = backendWith(() => new Promise<AuditEntry[]>((r) => (release = r)));
+    render(<Activity />);
+    await userEvent.dblClick(await screen.findByRole("button", { name: "Load older entries" }));
+    expect(button()).toBeDisabled();
+    expect(calls).toHaveLength(2);
+    release([entry(10), entry(9)]);
+    expect(await screen.findByText(/entry 9 ·/)).toBeInTheDocument();
+    expect(screen.getAllByText(/entry 10 ·/)).toHaveLength(1);
+  });
+
+  it("forgets an earlier failure once a retry succeeds", async () => {
+    let fail = true;
+    backendWith(() => {
+      if (fail) throw { kind: "database", message: "The history is busy." };
+      return [entry(10)];
+    });
+    render(<Activity />);
+    await userEvent.click(await screen.findByRole("button", { name: "Load older entries" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The history is busy.");
+    fail = false;
+    await userEvent.click(button());
+    expect(await screen.findByText(/entry 10 ·/)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});

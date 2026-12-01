@@ -15,7 +15,9 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use sentinel_classify::{Category, Classification};
-use sentinel_query::{QueryError, QueryVocabulary, Sort, StructuredQuery, Target, parse_query};
+use sentinel_query::{
+    QueryError, QueryVocabulary, Sort, StructuredQuery, Target, bytes_text, parse_query,
+};
 use sentinel_scanner::scan::NodeStatus;
 use sentinel_store::ScanId;
 use serde::Serialize;
@@ -178,8 +180,8 @@ pub(crate) fn run(
     match q.target {
         Target::Folders => {
             notes.push(format!(
-                "Folders smaller than {} bytes were not stored in this analysis, so they cannot match.",
-                rec.min_node_bytes
+                "Folders smaller than {} were not stored in this analysis, so they cannot match.",
+                bytes_text(rec.min_node_bytes)
             ));
             let nodes = store.all_nodes(rec.id)?;
             let any_known = nodes.iter().any(|n| n.newest_ms.is_some());
@@ -488,7 +490,14 @@ mod tests {
             !names(&asc).contains(&"tiny".to_owned()),
             "folders under the threshold were never stored"
         );
-        assert!(asc.notes.iter().any(|n| n.contains("were not stored")));
+        // The threshold is read out as a size, not as a count of bytes.
+        assert!(
+            asc.notes
+                .iter()
+                .any(|n| n.starts_with("Folders smaller than 1.0 MB were not stored")),
+            "{:?}",
+            asc.notes
+        );
     }
 
     #[test]

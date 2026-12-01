@@ -106,3 +106,17 @@ describe("FolderHistory", () => {
     expect(calls).toBe(1);
   });
 });
+
+describe("Folder history with a single analysis", () => {
+  it("labels its line in the singular", async () => {
+    mockIPC(() => ({
+      path: "D:\\a",
+      summary: null,
+      points: [
+        { scanId: 1, finishedAtMs: Date.UTC(2026, 8, 1), bytes: 1024, maxBytes: null, state: "known", partial: false },
+      ],
+    }));
+    render(<FolderHistory scanId={1} node={0} />);
+    expect(await screen.findByRole("img", { name: "Size of D:\\a across 1 analysis" })).toBeInTheDocument();
+  });
+});

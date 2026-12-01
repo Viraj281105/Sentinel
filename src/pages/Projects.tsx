@@ -35,7 +35,7 @@ import {
   Warning,
 } from "../components/ui";
 import { cx } from "../lib/cx";
-import { formatAge, formatBytes, formatDateTime, percent } from "../lib/format";
+import { countOf, formatAge, formatBytes, formatDateTime, percent } from "../lib/format";
 import { describeError, ipc } from "../lib/ipc";
 import { RUNTIME_NAMES } from "../lib/runtimes";
 
@@ -263,7 +263,7 @@ export function Projects() {
                 <span className="min-w-0 flex-1">
                   <PathText path={s.root} className="block" />
                   <span className="block text-xs text-ink-3">
-                    {s.detection.projects.length} projects · searched {formatDateTime(s.searchedAtMs)}
+                    {countOf(s.detection.projects.length, "project")} · searched {formatDateTime(s.searchedAtMs)}
                     {s.detection.truncated && " · stopped at a safety limit, some projects may be missing"}
                   </span>
                 </span>
@@ -307,7 +307,7 @@ export function Projects() {
         )}
 
         {projects.length > 0 && (
-          <Panel title={`${projects.length} projects`} icon={Boxes}>
+          <Panel title={countOf(projects.length, "project")} icon={Boxes}>
             <p className="mb-4 text-sm text-ink-2">
               <span className="mr-1.5 text-3xl font-semibold tracking-[-0.02em] text-ink tabular-nums">
                 {formatBytes(totalRebuildable)}

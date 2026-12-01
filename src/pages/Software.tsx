@@ -18,7 +18,7 @@ import {
   TextInput,
   Warning,
 } from "../components/ui";
-import { formatBytes } from "../lib/format";
+import { countOf, formatBytes } from "../lib/format";
 import { describeError, ipc } from "../lib/ipc";
 
 type Sort = "name" | "size" | "date";
@@ -68,8 +68,10 @@ function StoreSection({ apps, skipped }: { apps: StoreApp[]; skipped: number }) 
   return (
     <Panel title={`Microsoft Store apps (${apps.filter((a) => a.kind === "app").length})`} icon={Store}>
       <Note fine className="mb-3">
-        Packages registered for your Windows account. Windows gives no publisher or size for these. {skipped} language
-        packs, older versions and unreadable entries were left out.
+        Packages registered for your Windows account. Windows gives no publisher or size for these.{" "}
+        {skipped === 1
+          ? "1 language pack, older version or unreadable entry was left out."
+          : `${skipped} language packs, older versions and unreadable entries were left out.`}
       </Note>
       <div className="mb-2">
         <Checkbox
@@ -131,11 +133,13 @@ export function Software() {
       {state.s === "error" && <ErrorNote message={state.message} />}
       {state.s === "done" && (
         <div className="space-y-4">
-          <Panel title={`${state.inv.software.length} programs`} icon={AppWindow}>
+          <Panel title={countOf(state.inv.software.length, "program")} icon={AppWindow}>
             <Note fine className="mb-3">
               Sizes are what each installer reported, and many report none, so the{" "}
               {formatBytes(state.inv.reportedBytes)} total understates real use. Winget is not asked.{" "}
-              {state.inv.skipped} updates, system components and nameless entries were left out.
+              {state.inv.skipped === 1
+                ? "1 update, system component or nameless entry was left out."
+                : `${state.inv.skipped} updates, system components and nameless entries were left out.`}
             </Note>
             <div className="mb-2 flex flex-wrap items-center gap-3">
               <TextInput

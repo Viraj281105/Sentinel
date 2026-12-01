@@ -2,7 +2,7 @@ import { Coffee } from "lucide-react";
 import { useState } from "react";
 import type { ArtifactCache } from "../bindings/ArtifactCache";
 import type { JvmAnalysis } from "../bindings/JvmAnalysis";
-import { formatBytes, formatDate } from "../lib/format";
+import { countOf, formatBytes, formatDate } from "../lib/format";
 import { describeError, ipc } from "../lib/ipc";
 import { Button, ErrorNote, Note, Panel, Rows, Warning } from "./ui";
 
@@ -15,16 +15,18 @@ function Repository({ title, cache }: { title: string; cache: ArtifactCache }) {
     <div className="space-y-2">
       <h3 className="text-sm font-semibold">{title}</h3>
       <p className="text-sm text-ink-2">
-        <span className={TOTAL}>{formatBytes(cache.totalBytes)}</span> in {cache.artifactVersions.toLocaleString()}{" "}
-        artifact versions.{" "}
+        <span className={TOTAL}>{formatBytes(cache.totalBytes)}</span> in{" "}
+        {countOf(cache.artifactVersions, "artifact version")}.{" "}
         {cache.multiVersionArtifacts > 0 && (
           <>
-            {cache.multiVersionArtifacts} artifacts have more than one version cached;{" "}
+            {countOf(cache.multiVersionArtifacts, "artifact")} {cache.multiVersionArtifacts === 1 ? "has" : "have"}{" "}
+            more than one version cached;{" "}
             <span className="font-medium text-ink tabular-nums">{formatBytes(cache.olderVersionsBytes)}</span> is in
             versions other than the most recently downloaded.{" "}
           </>
         )}
-        {cache.failedDownloads > 0 && `${cache.failedDownloads} failed downloads left markers behind. `}
+        {cache.failedDownloads > 0 &&
+          `${countOf(cache.failedDownloads, "failed download")} left ${cache.failedDownloads === 1 ? "a marker" : "markers"} behind. `}
         {cache.truncated && "The analysis stopped at a safety limit, so figures are incomplete."}
       </p>
       <p className="font-mono text-xs break-all text-ink-3" title={cache.root}>
@@ -39,7 +41,7 @@ function Repository({ title, cache }: { title: string; cache: ArtifactCache }) {
                 <span className="w-0 flex-1 truncate font-mono text-xs" title={g.group}>
                   {g.group}
                 </span>
-                <span className="text-xs whitespace-nowrap text-ink-3 tabular-nums">{g.versions} versions</span>
+                <span className="text-xs whitespace-nowrap text-ink-3 tabular-nums">{countOf(g.versions, "version")}</span>
                 <span className="w-20 shrink-0 text-right tabular-nums">{formatBytes(g.bytes)}</span>
               </li>
             ))}

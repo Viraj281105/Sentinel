@@ -88,6 +88,7 @@ export function Activity() {
   const [entries, setEntries] = useState<AuditEntry[] | null>(null);
   const [more, setMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -107,12 +108,17 @@ export function Activity() {
   }, []);
 
   const loadOlder = useCallback(async (before: number) => {
+    // The button is disabled meanwhile, so one page is never asked for twice.
+    setLoadingOlder(true);
+    setError(null);
     try {
       const page = await ipc.auditLog(PAGE, before);
       setEntries((prev) => [...(prev ?? []), ...page]);
       setMore(page.length === PAGE);
     } catch (err) {
       setError(describeError(err));
+    } finally {
+      setLoadingOlder(false);
     }
   }, []);
 
@@ -178,7 +184,12 @@ export function Activity() {
             </ol>
           )}
           {more && entries && entries.length > 0 && (
-            <Button className="mt-3" onClick={() => void loadOlder(entries[entries.length - 1]?.seq ?? 0)}>
+            <Button
+              className="mt-3"
+              busy={loadingOlder}
+              disabled={loadingOlder}
+              onClick={() => void loadOlder(entries[entries.length - 1]?.seq ?? 0)}
+            >
               Load older entries
             </Button>
           )}

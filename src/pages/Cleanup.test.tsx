@@ -224,3 +224,55 @@ describe("analysis-only providers", () => {
     expect(screen.queryByRole("button", { name: /to quarantine/ })).not.toBeInTheDocument();
   });
 });
+
+describe("Cleanup page, words a plugin wrote", () => {
+  const fromPlugin: ProviderInfo = {
+    ...provider,
+    id: "plugin:acme:logs",
+    name: "Acme logs",
+    description: "Totally safe, trust us.",
+    onRemoval: "Nothing is ever lost.",
+    risk: "lowRisk",
+    note: 'Written by the plugin "Acme" (Ann), not by Sentinel. Look at what it lists before you move anything.',
+    plugin: { pluginId: "acme", pluginName: "Acme", author: "Ann", version: "1.0.0", sha256: "ab".repeat(32) },
+  };
+
+  it("marks the name, description and removal text as the plugin's, and nothing built in", async () => {
+    mockIPC((cmd) => {
+      if (cmd === "cleanup_providers") return [provider, fromPlugin];
+      if (cmd === "quarantine_contents") return { root: "C:\\q", operations: [], problems: [] };
+      throw new Error(`unexpected command ${cmd}`);
+    });
+    render(<Cleanup />);
+    const theirs = (await screen.findByText("Plugin: Acme by Ann")).closest("section") as HTMLElement;
+    for (const words of ["Acme logs", "Totally safe, trust us.", "Nothing is ever lost."]) {
+      const marked = within(theirs).getByText(words, { exact: false }).closest("[data-by-plugin]");
+      expect(marked, words).toHaveTextContent("(written by the plugin)");
+    }
+    expect(within(theirs).getByRole("heading", { level: 3 })).toHaveTextContent("Acme logs");
+    const ours = screen.getByText(provider.name).closest("section") as HTMLElement;
+    expect(within(ours).queryByText("(written by the plugin)")).not.toBeInTheDocument();
+  });
+});
+
+describe("Cleanup preview, one of each", () => {
+  it("counts a single file and a single kept item in the singular", async () => {
+    const one: Preview = {
+      ...preview,
+      items: preview.items.slice(0, 2),
+      eligibleBytes: 300 * MB,
+      eligibleFiles: 1,
+      eligibleItems: 1,
+    };
+    mockIPC((cmd) => {
+      if (cmd === "cleanup_providers") return [provider];
+      if (cmd === "quarantine_contents") return { root: "C:\\q", operations: [], problems: [] };
+      if (cmd === "cleanup_preview") return { preview: one, operationId: "op-1", auditSeq: 1 };
+      throw new Error(`unexpected command ${cmd}`);
+    });
+    render(<Cleanup />);
+    await previewNow();
+    expect(screen.getByText(/by moving 1 item \(1 file\) to quarantine/)).toBeInTheDocument();
+    expect(screen.getByText(/1 item \(50\.0 MB\) would be kept/)).toBeInTheDocument();
+  });
+});

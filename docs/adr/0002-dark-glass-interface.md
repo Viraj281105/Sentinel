@@ -60,8 +60,10 @@ would be numbers Sentinel never measured.
 `src/lib/readySearches.json`, run by the existing `query_saved_analysis`. A Rust test checks
 every one against the query schema and the real category list.
 
-**Confirmation dialogs** are drawn by one `Dialog` primitive attached to `document.body`. What
-the safety flows say and do is unchanged.
+**Confirmation dialogs** are drawn by one `Dialog` primitive attached to `document.body`. It
+keeps Tab inside itself and returns focus on closing (to the surrounding block when the button
+that opened it is gone); where focus starts and what closes it stay with the caller. The
+redesign itself changed nothing the safety flows say or do.
 
 ## Consequences
 

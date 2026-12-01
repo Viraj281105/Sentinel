@@ -73,3 +73,27 @@ describe("Java build caches", () => {
     expect(screen.getByText("No Gradle home.")).toBeInTheDocument();
   });
 });
+
+describe("Java build caches, one of each", () => {
+  it("speaks in the singular", async () => {
+    const maven = analysis.maven;
+    if (!maven) throw new Error("fixture");
+    mockIPC(() => ({
+      ...analysis,
+      gradle: null,
+      maven: {
+        ...maven,
+        artifactVersions: 1,
+        multiVersionArtifacts: 1,
+        failedDownloads: 1,
+        groups: [{ group: "org.springframework", bytes: MB, versions: 1 }],
+      },
+    }));
+    render(<JvmCaches />);
+    await userEvent.click(screen.getByRole("button", { name: /Analyze/ }));
+    expect(await screen.findByText(/in 1 artifact version\./)).toBeInTheDocument();
+    expect(screen.getByText(/1 artifact has more than one version cached/)).toBeInTheDocument();
+    expect(screen.getByText(/1 failed download left a marker behind\./)).toBeInTheDocument();
+    expect(screen.getByText("1 version")).toBeInTheDocument();
+  });
+});

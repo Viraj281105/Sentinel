@@ -6,7 +6,7 @@ import type { ItemKind } from "../bindings/ItemKind";
 import type { Preview } from "../bindings/Preview";
 import type { PreviewItem } from "../bindings/PreviewItem";
 import type { PreviewResponse } from "../bindings/PreviewResponse";
-import { formatAge, formatBytes, formatDateTime } from "../lib/format";
+import { countOf, formatAge, formatBytes, formatDateTime } from "../lib/format";
 import { describeError } from "../lib/ipc";
 import { statusText } from "../lib/quarantine";
 import { ConfirmMove } from "./ConfirmMove";
@@ -121,10 +121,9 @@ export function PreviewResult({
         <span className="mx-0.5 text-3xl font-semibold tracking-[-0.02em] text-ink tabular-nums">
           {formatBytes(preview.eligibleBytes)}
         </span>{" "}
-        by moving {count(preview.eligibleItems)} {preview.eligibleItems === 1 ? "item" : "items"} (
-        {count(preview.eligibleFiles)} files) to quarantine.{" "}
+        by moving {countOf(preview.eligibleItems, "item")} ({countOf(preview.eligibleFiles, "file")}) to quarantine.{" "}
         <span className="text-ink-3">
-          {count(kept.length)} items ({formatBytes(keptBytes)}) would be kept.
+          {countOf(kept.length, "item")} ({formatBytes(keptBytes)}) would be kept.
         </span>
       </p>
       {eligible.length > 0 && !result && (

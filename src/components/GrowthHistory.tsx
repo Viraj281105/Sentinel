@@ -5,7 +5,7 @@ import type { GrowthHistory as GrowthHistoryData } from "../bindings/GrowthHisto
 import type { GrowthSummary } from "../bindings/GrowthSummary";
 import { CATEGORY } from "../lib/categories";
 import { cx } from "../lib/cx";
-import { formatBytes, formatDate, formatDateTime, formatDelta } from "../lib/format";
+import { countOf, formatBytes, formatDate, formatDateTime, formatDelta } from "../lib/format";
 import { describeError, ipc } from "../lib/ipc";
 import { Sparkline } from "./Sparkline";
 import { EmptyState, ErrorNote, Loading, Note, Rows } from "./ui";
@@ -53,7 +53,7 @@ export function GrowthHistory({ scanId }: { scanId: number }) {
   return (
     <div className="animate-fade space-y-3">
       <Sparkline
-        label={`Size of ${h.root} across ${h.points.length} analyses`}
+        label={`Size of ${h.root} across ${countOf(h.points.length, "analysis", "analyses")}`}
         points={h.points.map((p) => ({ x: p.finishedAtMs, y: p.totalBytes, partial: p.partial }))}
       />
       {h.summary ? (
@@ -115,7 +115,7 @@ export function FolderHistory({ scanId, node }: { scanId: number; node: number }
   return (
     <div className="animate-rise space-y-3 rounded-control border border-line bg-surface-2 p-4">
       <Sparkline
-        label={`Size of ${h.path} across ${h.points.length} analyses`}
+        label={`Size of ${h.path} across ${countOf(h.points.length, "analysis", "analyses")}`}
         points={h.points.map((p) => ({ x: p.finishedAtMs, y: p.bytes, partial: p.partial }))}
       />
       {h.summary ? (
