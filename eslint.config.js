@@ -5,7 +5,8 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist", "target", "src-tauri", "src/bindings"] },
+  // .claude holds other checkouts of this repository (git worktrees).
+  { ignores: ["dist", "target", "src-tauri", "src/bindings", ".claude"] },
   {
     files: ["**/*.{ts,tsx}"],
     extends: [js.configs.recommended, ...tseslint.configs.strict],
