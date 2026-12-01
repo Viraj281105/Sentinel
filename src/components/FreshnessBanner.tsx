@@ -1,8 +1,9 @@
-import { RefreshCw } from "lucide-react";
+import { Eye, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { WatchStatus } from "../bindings/WatchStatus";
 import { formatDateTime } from "../lib/format";
 import { ipc } from "../lib/ipc";
+import { Button, Callout } from "./ui";
 
 const POLL_MS = 5000;
 
@@ -71,23 +72,22 @@ export function FreshnessBanner({
     text = "No changes seen since this analysis.";
   }
 
+  // An offer to update goes with the states where the analysis may be out of date.
   return (
-    <div
+    <Callout
       role="status"
-      className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm dark:border-slate-800 dark:bg-slate-900"
+      tone={action ? "warn" : "neutral"}
+      icon={action ? undefined : Eye}
+      className="animate-fade !items-center"
     >
-      <span className="flex-1">{text}</span>
-      {action && (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={onUpdate}
-          className="flex shrink-0 items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1 text-sm font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          <RefreshCw className="size-4" aria-hidden />
-          {action}
-        </button>
-      )}
-    </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="min-w-52 flex-1">{text}</span>
+        {action && (
+          <Button variant="primary" size="sm" icon={RefreshCw} disabled={busy} onClick={onUpdate}>
+            {action}
+          </Button>
+        )}
+      </div>
+    </Callout>
   );
 }

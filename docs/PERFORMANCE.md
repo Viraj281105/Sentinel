@@ -31,6 +31,9 @@ shows the order of magnitude, not a guarantee for other hardware or a spinning d
 | Memory at idle, window open | A tool that sits in the notification area must stay small | Measured 2026-11-30 on the installed release build (0.1.0), Overview open, no analysis retained: **231 MB private** across 7 processes, of which `sentinel-app` itself is 12 MB and the rest is WebView2's browser, GPU, renderer and utility processes (working set 515 MB). WebView2 dominates; Sentinel's own code is small |
 | Application start to a usable window | Should feel instant | Met. Measured 2026-11-30 on the installed release build, from launching the exe to the Overview page showing its content: **0.46–0.55 s** with an existing profile, **0.88 s** on the first run with a fresh profile (database created, WebView2 profile created) |
 
+The start time and idle memory above were measured before the 2026-12-01 interface redesign
+and have **not been measured again** since.
+
 ## Known costs worth knowing
 
 - Saving the retained tree briefly holds a second copy of it in memory (the tree is cloned into

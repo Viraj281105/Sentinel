@@ -94,7 +94,8 @@ export function AppearancePanel() {
                 />
                 {/* The swatch takes its colour from the accent's own tokens. */}
                 <span className={cx("swatch flex size-5 items-center justify-center rounded-full", `swatch-${a.id}`)}>
-                  {chosen && <Check className="size-3.5 text-white mix-blend-difference" aria-hidden />}
+                  {/* Near-black reads on all five samples. */}
+                  {chosen && <Check className="size-3.5" style={{ color: "#04070d" }} strokeWidth={3} aria-hidden />}
                 </span>
                 {a.label}
               </label>

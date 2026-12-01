@@ -1,14 +1,26 @@
-import { Archive } from "lucide-react";
+import { Archive, Target } from "lucide-react";
 import { useState } from "react";
 import type { PlanRunResponse } from "../bindings/PlanRunResponse";
 import type { Risk } from "../bindings/Risk";
 import type { RecoveryPlan } from "../bindings/RecoveryPlan";
 import { formatBytes } from "../lib/format";
 import { describeError, ipc } from "../lib/ipc";
-import { RISK } from "../lib/risk";
+import { RISK, RISK_TONE } from "../lib/risk";
 import { ConfirmMove } from "./ConfirmMove";
 import { RunResult } from "./PreviewResult";
-import { ErrorNote, Panel } from "./ui";
+import {
+  Badge,
+  Button,
+  Callout,
+  ErrorNote,
+  Note,
+  Panel,
+  PathText,
+  Rows,
+  Select,
+  Subheading,
+  TextInput,
+} from "./ui";
 
 const UNITS = { MB: 1024 ** 2, GB: 1024 ** 3 } as const;
 type Unit = keyof typeof UNITS;
@@ -44,56 +56,46 @@ export function RecoveryPlanPanel({ onMoved }: { onMoved: () => void }) {
     }
   }
 
-  const field = "rounded-md border border-slate-300 bg-transparent px-2 py-1 dark:border-slate-700";
   return (
-    <Panel title="Free up space">
-      <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">
-        Say how much you want back and the highest risk you accept. Sentinel proposes items from the cleanup types
-        below, safest first, and explains each one. Nothing moves until you confirm.
-      </p>
+    <Panel
+      title="Free up space"
+      icon={Target}
+      description="Say how much you want back and the highest risk you accept. Sentinel proposes items from the cleanup types below, safest first, and explains each one. Nothing moves until you confirm."
+    >
       <form
-        className="flex flex-wrap items-center gap-3 text-sm"
+        className="flex flex-wrap items-center gap-x-5 gap-y-3 text-sm"
         onSubmit={(e) => {
           e.preventDefault();
           if (valid && !busy) void make();
         }}
       >
-        <label className="flex items-center gap-2">
+        <label className="flex items-center gap-2 text-ink-2">
           Free about
-          <input
+          <TextInput
             aria-label="Amount"
             inputMode="decimal"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-            className={`${field} w-20 text-right tabular-nums`}
+            className="w-24 text-right tabular-nums"
           />
-          <select aria-label="Unit" className={field} value={unit} onChange={(e) => setUnit(e.target.value as Unit)}>
+          <Select aria-label="Unit" value={unit} onChange={(e) => setUnit(e.target.value as Unit)}>
             <option value="MB">MB</option>
             <option value="GB">GB</option>
-          </select>
+          </Select>
         </label>
-        <label className="flex items-center gap-2">
+        <label className="flex items-center gap-2 text-ink-2">
           Highest risk
-          <select
-            aria-label="Highest risk"
-            className={field}
-            value={ceiling}
-            onChange={(e) => setCeiling(e.target.value as Risk)}
-          >
+          <Select aria-label="Highest risk" value={ceiling} onChange={(e) => setCeiling(e.target.value as Risk)}>
             {CEILINGS.map((r) => (
               <option key={r} value={r}>
                 {RISK[r]}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
-        <button
-          type="submit"
-          disabled={!valid || busy}
-          className="rounded-md bg-emerald-600 px-3 py-1.5 font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
-        >
+        <Button type="submit" variant="primary" disabled={!valid || busy} busy={busy}>
           {busy ? "Looking…" : "Make a plan"}
-        </button>
+        </Button>
       </form>
       {error && (
         <div className="mt-3">
@@ -127,75 +129,72 @@ function PlanView({ r, onMoved }: { r: RecoveryPlan; onMoved: () => void }) {
   }
 
   return (
-    <div className="mt-4 space-y-4 text-sm">
-      <p>
+    <div className="mt-4 animate-fade space-y-4 border-t border-line pt-4 text-sm">
+      <p className="text-ink-2">
         {p.reachesTarget ? (
           <>
-            This plan frees about <strong>{formatBytes(p.plannedBytes)}</strong> from {p.entries.length}{" "}
-            {p.entries.length === 1 ? "item" : "items"}, reaching your {formatBytes(p.targetBytes)} goal.
+            This plan frees about{" "}
+            <strong className="mx-0.5 text-3xl font-semibold tracking-[-0.02em] text-ink tabular-nums">
+              {formatBytes(p.plannedBytes)}
+            </strong>{" "}
+            from {p.entries.length} {p.entries.length === 1 ? "item" : "items"}, reaching your{" "}
+            {formatBytes(p.targetBytes)} goal.
           </>
         ) : (
           <>
-            This plan frees <strong>{formatBytes(p.plannedBytes)}</strong>, which is{" "}
-            <strong>{formatBytes(p.shortfallBytes)} short</strong> of your {formatBytes(p.targetBytes)} goal.
+            This plan frees{" "}
+            <strong className="mx-0.5 text-3xl font-semibold tracking-[-0.02em] text-ink tabular-nums">
+              {formatBytes(p.plannedBytes)}
+            </strong>
+            , which is <strong className="font-semibold text-warn">{formatBytes(p.shortfallBytes)} short</strong> of your{" "}
+            {formatBytes(p.targetBytes)} goal.
           </>
         )}{" "}
-        <span className="text-slate-500">
+        <span className="text-ink-3">
           ({formatBytes(p.availableBytes)} is available at or below {RISK[p.maxRisk].toLowerCase()}.)
         </span>
       </p>
       {p.notes.map((n) => (
-        <p
-          key={n}
-          role="note"
-          className="rounded-md border border-amber-300 bg-amber-50 p-2 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200"
-        >
+        <Callout key={n} tone="warn" role="note">
           {n}
-        </p>
+        </Callout>
       ))}
       {p.entries.length > 0 && (
-        <ol className="divide-y divide-slate-100 dark:divide-slate-800">
+        <Rows ordered>
           {p.entries.map((e, i) => (
             <li key={e.path} className="space-y-0.5 py-2">
-              <span className="flex items-baseline gap-3">
-                <span className="w-5 text-xs text-slate-400">{i + 1}.</span>
-                <span className="w-0 flex-1 truncate font-mono text-xs" title={e.path}>
-                  {e.path}
-                </span>
-                <span className="shrink-0 text-xs text-slate-500">{RISK[e.risk]}</span>
-                <span className="w-24 shrink-0 text-right tabular-nums">{formatBytes(e.bytes)}</span>
+              <span className="flex items-center gap-3">
+                <span className="w-5 shrink-0 text-xs text-ink-3 tabular-nums">{i + 1}.</span>
+                <PathText path={e.path} className="w-0 flex-1" />
+                <Badge tone={RISK_TONE[e.risk]}>{RISK[e.risk]}</Badge>
+                <span className="w-24 shrink-0 text-right font-medium tabular-nums">{formatBytes(e.bytes)}</span>
               </span>
-              <span className="block pl-8 text-xs text-slate-500 dark:text-slate-400">
+              <span className="block pl-8 text-xs text-ink-2 wrap-anywhere">
                 {e.sourceName}. {e.why}
               </span>
-              <span className="block pl-8 text-xs text-slate-500 dark:text-slate-400">{e.onRemoval}</span>
+              <span className="block pl-8 text-xs text-ink-3 wrap-anywhere">{e.onRemoval}</span>
             </li>
           ))}
-        </ol>
+        </Rows>
       )}
       {p.entries.length > 0 && !ran && (
-        <button
-          type="button"
-          onClick={() => setConfirming(true)}
-          className="flex items-center gap-1.5 rounded-md bg-amber-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-amber-700"
-        >
-          <Archive className="size-4" aria-hidden />
-          Move {p.entries.length} {p.entries.length === 1 ? "item" : "items"} to quarantine…
-        </button>
+        <div>
+          <Button variant="warn" icon={Archive} onClick={() => setConfirming(true)}>
+            Move {p.entries.length} {p.entries.length === 1 ? "item" : "items"} to quarantine…
+          </Button>
+        </div>
       )}
       {runError && <ErrorNote message={runError} />}
       {ran && (
         <div className="space-y-2">
           {ran.parts.map((part) => (
-            <div key={part.source}>
-              <p className="text-xs font-medium text-slate-500">{part.sourceName}</p>
+            <div key={part.source} className="space-y-1">
+              <p className="text-xs font-medium text-ink-3">{part.sourceName}</p>
               {part.run && <RunResult result={part.run} />}
               {part.error && <ErrorNote message={`Nothing was moved: ${part.error}`} />}
             </div>
           ))}
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            This plan is now out of date. Make a new one to see what is left.
-          </p>
+          <Note fine>This plan is now out of date. Make a new one to see what is left.</Note>
         </div>
       )}
       {confirming && (
@@ -207,9 +206,9 @@ function PlanView({ r, onMoved }: { r: RecoveryPlan; onMoved: () => void }) {
           onCancel={() => setConfirming(false)}
         />
       )}
-      <div>
-        <h3 className="mb-1 text-xs font-medium uppercase tracking-wide text-slate-500">What was looked at</h3>
-        <ul className="space-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+      <div className="border-t border-line pt-4">
+        <Subheading>What was looked at</Subheading>
+        <ul className="space-y-0.5 text-xs text-ink-2 wrap-anywhere">
           {r.considered.map((c) => (
             <li key={c.source}>
               {c.name} ({RISK[c.risk].toLowerCase()}): {c.eligibleItems} eligible{" "}
@@ -218,10 +217,10 @@ function PlanView({ r, onMoved }: { r: RecoveryPlan; onMoved: () => void }) {
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-          Only items that are old enough, not in use, not protected and fully verified are ever offered. Moving
-          them needs your confirmation, and each item is checked again just before it moves.
-        </p>
+        <Note fine className="mt-2">
+          Only items that are old enough, not in use, not protected and fully verified are ever offered. Moving them
+          needs your confirmation, and each item is checked again just before it moves.
+        </Note>
       </div>
     </div>
   );

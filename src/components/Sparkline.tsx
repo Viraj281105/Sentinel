@@ -10,13 +10,13 @@ export interface SparkPoint {
 }
 
 const W = 300;
-const H = 56;
-const PAD = 6;
+const H = 96;
+const PAD = 10;
 
 /**
  * A small line of sizes over time. The vertical scale runs from the smallest to the
  * largest value shown, not from zero, so a small change on a large total still shows;
- * the range is printed beside it so the slope is never read as bigger than it is.
+ * the range is printed with it so the slope is never read as bigger than it is.
  */
 export function Sparkline({ points, label }: { points: SparkPoint[]; label: string }) {
   const known = points.filter((p): p is SparkPoint & { y: number } => p.y !== null);
@@ -32,22 +32,46 @@ export function Sparkline({ points, label }: { points: SparkPoint[]; label: stri
     .map((p) => `${px(p.x).toFixed(1)},${py(p.y).toFixed(1)}`)
     .join(" ");
   return (
-    <figure className="flex items-center gap-3">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} className="h-14 w-full max-w-md text-emerald-600">
-        <polyline points={line} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+    <figure>
+      {/* The line stretches to the width in a viewBox of its own; the dots are placed in
+          percent outside it, so they stay round. The glow is on the outer element, which
+          also works for a flat line (it has no height of its own to filter). */}
+      <svg
+        role="img"
+        aria-label={label}
+        className="block h-24 w-full overflow-visible text-accent"
+        style={{ filter: "drop-shadow(0 0 5px var(--s-accent-glow))" }}
+      >
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          preserveAspectRatio="none"
+          width="100%"
+          height="100%"
+          className="overflow-visible"
+        >
+          <polyline
+            points={line}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.25"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
         {known.map((p) => (
           <circle
             key={`${p.x}`}
-            cx={px(p.x)}
-            cy={py(p.y)}
-            r="3.5"
+            cx={`${(px(p.x) / W) * 100}%`}
+            cy={`${(py(p.y) / H) * 100}%`}
+            r="4"
             fill={p.partial ? "none" : "currentColor"}
             stroke="currentColor"
             strokeWidth="1.5"
           />
         ))}
       </svg>
-      <figcaption className="shrink-0 text-xs text-slate-500 dark:text-slate-400">
+      <figcaption className="mt-2 text-xs text-ink-3 tabular-nums">
         {y0 === y1 ? formatBytes(y0) : `${formatBytes(y0)} to ${formatBytes(y1)}`}
         <br />
         scale does not start at zero

@@ -224,7 +224,10 @@ function FreeSpaceTrend({ drives, history }: { drives: Drive[]; history: Command
       {history.status === "ok" &&
         (() => {
           const saved = history.data.find((h) => h.root.toLowerCase() === drive?.root.toLowerCase())?.points ?? [];
-          if (!drive?.space || saved.length === 0) {
+          // Readings saved before the page opened, then what the drive reports now. A reading
+          // taken meanwhile is the same measurement as the latter.
+          const earlier = saved.filter((r) => r.takenAtMs < now);
+          if (!drive?.space || earlier.length === 0) {
             return (
               <EmptyState icon={TrendingUp}>
                 A trend appears once Sentinel has recorded this drive. It records capacity at most once an hour while it
@@ -233,7 +236,7 @@ function FreeSpaceTrend({ drives, history }: { drives: Drive[]; history: Command
             );
           }
           const points = [
-            ...saved.filter((p) => p.takenAtMs < now).map((p) => ({ x: p.takenAtMs, y: p.freeBytes })),
+            ...earlier.map((r) => ({ x: r.takenAtMs, y: r.freeBytes })),
             { x: now, y: drive.space.freeBytes },
           ];
           return <TrendChart key={drive.root} points={points} label={`Free space on ${letter(drive.root)}`} />;
@@ -288,8 +291,8 @@ export function Overview({ onNavigate }: { onNavigate: Navigate }) {
                 const used = percent(space.usedBytes, space.totalBytes);
                 return (
                   <li key={d.root} className="text-sm">
-                    <span className="mb-1.5 flex items-center gap-2">
-                      <span className="min-w-0 flex-1 truncate font-medium">
+                    <span className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="mr-auto min-w-0 truncate font-medium">
                         {letter(d.root)} {d.label}
                       </span>
                       {space.lowSpace && <Badge tone="warn">Low space</Badge>}
@@ -309,7 +312,7 @@ export function Overview({ onNavigate }: { onNavigate: Navigate }) {
           {locations.status === "error" && <ErrorNote message={locations.message} />}
           {locations.status === "ok" && (
             <p className="text-sm text-ink-2">
-              <span className="mr-1.5 text-3xl font-semibold text-ink tabular-nums">{locations.data.length}</span>
+              <span className="mr-1.5 text-3xl font-semibold text-ink">{locations.data.length}</span>
               protected locations are active, in addition to built-in rules for Git data, SSH keys, environment files and
               credential stores.
             </p>

@@ -1,9 +1,29 @@
-import { AlertTriangle, Eye, ShieldCheck } from "lucide-react";
+import {
+  AlertTriangle,
+  Archive,
+  Eye,
+  Fingerprint,
+  History,
+  Puzzle,
+  RotateCcw,
+  ShieldCheck,
+  Trash2,
+  type LucideIcon,
+} from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import type { AuditEntry } from "../bindings/AuditEntry";
 import type { AuditKind } from "../bindings/AuditKind";
 import type { Outcome } from "../bindings/Outcome";
-import { ErrorNote, Loading, PageHeader, Panel } from "../components/ui";
+import {
+  Button,
+  Callout,
+  EmptyState,
+  ErrorNote,
+  Loading,
+  PageHeader,
+  Panel,
+  Warning,
+} from "../components/ui";
 import { formatBytes, formatDateTime } from "../lib/format";
 import { describeError, ipc } from "../lib/ipc";
 import { useCommand } from "../lib/useCommand";
@@ -16,6 +36,14 @@ const KIND: Record<AuditKind, string> = {
   restore: "Restored from quarantine",
   purge: "Expired quarantine removed",
   plugin: "Plugin changed",
+};
+
+const KIND_ICON: Record<AuditKind, LucideIcon> = {
+  preview: Eye,
+  quarantine: Archive,
+  restore: RotateCcw,
+  purge: Trash2,
+  plugin: Puzzle,
 };
 
 const OUTCOME: Record<Outcome, string> = {
@@ -37,23 +65,21 @@ function Integrity() {
   if (check.status === "error") return <ErrorNote message={check.message} />;
   const v = check.data;
   if (v.intact && v.records === 0) {
-    return <p className="text-sm text-slate-500 dark:text-slate-400">Nothing has been recorded yet.</p>;
+    return <Callout className="animate-fade text-ink-2">Nothing has been recorded yet.</Callout>;
   }
   if (v.intact) {
     return (
-      <p className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400">
-        <ShieldCheck className="size-4 shrink-0" aria-hidden />
+      <Callout tone="accent" icon={ShieldCheck} className="animate-fade font-medium text-accent">
         {v.records === 1
           ? "History verified: the one entry is intact."
           : `History verified: all ${v.records.toLocaleString()} entries are intact and in order.`}
-      </p>
+      </Callout>
     );
   }
   return (
-    <p role="alert" className="flex items-start gap-2 text-sm text-red-700 dark:text-red-400">
-      <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+    <Callout tone="danger" role="alert" icon={AlertTriangle} className="animate-fade font-medium text-danger">
       History has been altered: entry {v.firstBadSeq} {v.problem}. Entries from that point on cannot be trusted.
-    </p>
+    </Callout>
   );
 }
 
@@ -104,54 +130,57 @@ export function Activity() {
         subtitle="Every cleanup operation, recorded in a log that cannot be edited without detection."
       />
       <div className="space-y-4">
-        <Panel title="Integrity">
+        <Panel title="Integrity" icon={Fingerprint}>
           <Integrity />
         </Panel>
-        <Panel title="History">
+        <Panel title="History" icon={History}>
           {error && <ErrorNote message={error} />}
           {!error && entries === null && <Loading />}
           {entries?.length === 0 && (
-            <p className="text-sm text-slate-500 dark:text-slate-400">
+            <EmptyState icon={History}>
               Nothing recorded yet. Previews on the Cleanup page are recorded here.
-            </p>
+            </EmptyState>
           )}
           {entries && entries.length > 0 && (
-            <ol className="divide-y divide-slate-100 dark:divide-slate-800">
-              {entries.map((e) => (
-                <li key={e.seq} className="flex gap-3 py-3 text-sm">
-                  <Eye className="mt-0.5 size-4 shrink-0 text-slate-400" aria-hidden />
-                  <div className="min-w-0 flex-1 space-y-0.5">
-                    <p>
-                      <span className="font-medium">{KIND[e.kind]}</span>
-                      {e.provider && <> · {providerName(e.provider)}</>}
-                      <span className="text-slate-500 dark:text-slate-400"> · {OUTCOME[e.outcome]}</span>
-                    </p>
-                    <p>{summary(e)}</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">{e.policy}</p>
-                    {e.errors.map((err) => (
-                      <p key={err} className="text-xs text-amber-700 dark:text-amber-300">
-                        {err}
+            // A timeline: a line joins each marker to the next.
+            <ol>
+              {entries.map((e) => {
+                const Icon = KIND_ICON[e.kind];
+                return (
+                  <li
+                    key={e.seq}
+                    className="relative flex gap-3 pb-5 text-sm before:absolute before:top-8 before:bottom-1 before:left-3.5 before:w-px before:bg-line-strong last:pb-0 last:before:hidden"
+                  >
+                    <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-line-strong bg-surface-2">
+                      <Icon className="size-3.5 text-ink-3" aria-hidden />
+                    </span>
+                    <div className="min-w-0 flex-1 space-y-0.5 pt-1 break-words">
+                      <p>
+                        <span className="font-semibold">{KIND[e.kind]}</span>
+                        {e.provider && <> · {providerName(e.provider)}</>}
+                        <span className="text-ink-3"> · {OUTCOME[e.outcome]}</span>
                       </p>
-                    ))}
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {formatDateTime(e.atMs)} · {e.user} · entry {e.seq} ·{" "}
-                      <span className="font-mono" title={`Operation ${e.operationId}, hash ${e.hash}`}>
-                        {e.operationId.slice(0, 11)}
-                      </span>
-                    </p>
-                  </div>
-                </li>
-              ))}
+                      <p className="tabular-nums">{summary(e)}</p>
+                      <p className="text-xs text-ink-2">{e.policy}</p>
+                      {e.errors.map((err) => (
+                        <Warning key={err}>{err}</Warning>
+                      ))}
+                      <p className="text-xs text-ink-3 tabular-nums">
+                        {formatDateTime(e.atMs)} · {e.user} · entry {e.seq} ·{" "}
+                        <span className="font-mono" title={`Operation ${e.operationId}, hash ${e.hash}`}>
+                          {e.operationId.slice(0, 11)}
+                        </span>
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
             </ol>
           )}
           {more && entries && entries.length > 0 && (
-            <button
-              type="button"
-              onClick={() => void loadOlder(entries[entries.length - 1]?.seq ?? 0)}
-              className="mt-3 rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
-            >
+            <Button className="mt-3" onClick={() => void loadOlder(entries[entries.length - 1]?.seq ?? 0)}>
               Load older entries
-            </button>
+            </Button>
           )}
         </Panel>
       </div>

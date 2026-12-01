@@ -218,17 +218,18 @@ mod tests {
         record_snapshots(&db, &[drive("D:\\", 100)], 0);
 
         let h = histories(&db, now).unwrap_or_default();
-        assert_eq!(h.len(), 1, "D: has nothing recent and E: was never measured");
+        assert_eq!(
+            h.len(),
+            1,
+            "D: has nothing recent and E: was never measured"
+        );
         assert_eq!(h[0].root, "C:\\");
         let seen: Vec<_> = h[0]
             .points
             .iter()
             .map(|p| (p.taken_at_ms, p.free_bytes, p.total_bytes))
             .collect();
-        assert_eq!(
-            seen,
-            [(now - 2 * hour, 500, 1000), (now - hour, 300, 1000)]
-        );
+        assert_eq!(seen, [(now - 2 * hour, 500, 1000), (now - hour, 300, 1000)]);
     }
 
     #[test]

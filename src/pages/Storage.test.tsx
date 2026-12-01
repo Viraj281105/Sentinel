@@ -244,7 +244,9 @@ describe("Storage analysis", () => {
     expect(await screen.findByText(String.raw`C:\pagefile.sys`)).toBeInTheDocument();
 
     // Category breakdown: largest first, "Not classified" last, shares of the total.
-    const breakdown = screen.getByText("Package caches").closest("ul") as HTMLElement;
+    // The same words name a ready-made search, so look inside the breakdown's own panel.
+    const panel = screen.getByRole("heading", { name: "Space by category" }).closest("section") as HTMLElement;
+    const breakdown = within(panel).getByText("Package caches").closest("ul") as HTMLElement;
     const labels = within(breakdown).getAllByRole("listitem").map((li) => li.textContent ?? "");
     expect(labels[0]).toMatch(/^Package caches.*50\.0%$/);
     expect(labels[2]).toMatch(/^Not classified.*20\.0%$/);

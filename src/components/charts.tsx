@@ -29,9 +29,15 @@ export function Ring({
       aria-valuemax={100}
       aria-valuenow={Math.round(share)}
       aria-valuetext={valueText}
-      className="relative size-44 shrink-0"
+      className="relative size-48 shrink-0"
     >
-      <svg viewBox="0 0 128 128" className="size-full -rotate-90" aria-hidden>
+      {/* The view box leaves room around the ring, or its glow is cut off in a square. */}
+      <svg
+        viewBox="-8 -8 144 144"
+        className="size-full -rotate-90"
+        style={{ filter: `drop-shadow(0 0 6px ${tone === "warn" ? "var(--s-warn-soft)" : "var(--s-accent-glow)"})` }}
+        aria-hidden
+      >
         <circle cx="64" cy="64" r={R} fill="none" strokeWidth="11" className="stroke-track" />
         {share > 0 && (
           <circle
@@ -48,9 +54,6 @@ export function Ring({
               "animate-draw transition-[stroke-dasharray] duration-700",
               tone === "warn" ? "stroke-warn" : "stroke-accent",
             )}
-            style={{
-              filter: `drop-shadow(0 0 6px ${tone === "warn" ? "var(--s-warn-soft)" : "var(--s-accent-glow)"})`,
-            }}
           />
         )}
       </svg>
@@ -142,12 +145,20 @@ export function TrendChart({ points, label }: { points: TrendPoint[]; label: str
           role="img"
           aria-label={`${label}, ${points.length} readings from ${formatDate(x0)} to ${formatDate(x1)}. Use the arrow keys to read them.`}
           onPointerMove={onPointerMove}
-          onPointerLeave={() => setActive(null)}
+          // With the keyboard on the chart, the read-out stays where the arrows left it.
+          onPointerLeave={(e) => document.activeElement !== e.currentTarget && setActive(null)}
           onFocus={() => setActive(points.length - 1)}
           onBlur={() => setActive(null)}
           onKeyDown={onKeyDown}
         >
-          <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="size-full overflow-visible" aria-hidden>
+          {/* The glow is on the <svg>: a flat line has no height, and a filter on it would paint nothing. */}
+          <svg
+            viewBox={`0 0 ${W} ${H}`}
+            preserveAspectRatio="none"
+            className="size-full overflow-visible"
+            style={{ filter: "drop-shadow(0 0 5px var(--s-accent-glow))" }}
+            aria-hidden
+          >
             {[PAD, H / 2, H - PAD].map((y) => (
               <line key={y} x1="0" x2={W} y1={y} y2={y} className="stroke-line" vectorEffect="non-scaling-stroke" />
             ))}
@@ -159,7 +170,6 @@ export function TrendChart({ points, label }: { points: TrendPoint[]; label: str
               strokeLinecap="round"
               vectorEffect="non-scaling-stroke"
               className="animate-fade stroke-accent [animation-duration:800ms]"
-              style={{ filter: "drop-shadow(0 0 5px var(--s-accent-glow))" }}
             />
           </svg>
           <span

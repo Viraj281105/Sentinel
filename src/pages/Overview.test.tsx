@@ -115,6 +115,14 @@ describe("Overview", () => {
     expect(screen.queryByRole("img", { name: /Free space on/ })).not.toBeInTheDocument();
   });
 
+  it("explains itself when the only reading was saved just now, as on a first launch", async () => {
+    // Listing the drives records a reading, which can arrive after the page was opened.
+    const justNow = { takenAtMs: Date.now() + 60_000, freeBytes: 30 * GB, totalBytes: 400 * GB };
+    backend({ history: [{ root: "C:\\", points: [justNow] }] });
+    render(<Overview onNavigate={() => {}} />);
+    expect(await screen.findByText(/A trend appears once Sentinel has recorded this drive/)).toBeInTheDocument();
+  });
+
   it("reports a history that cannot be read, and still shows the drive", async () => {
     backend({ historyFails: true });
     render(<Overview onNavigate={() => {}} />);

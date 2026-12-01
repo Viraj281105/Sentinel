@@ -1,12 +1,14 @@
+import { ArrowUpDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { AnomalyReport } from "../bindings/AnomalyReport";
 import type { ChangeKind } from "../bindings/ChangeKind";
 import type { Contributor } from "../bindings/Contributor";
 import type { Driver } from "../bindings/Driver";
 import { CATEGORY } from "../lib/categories";
+import { cx } from "../lib/cx";
 import { CHANGE_THRESHOLD_BYTES, formatBytes, formatDate, formatDelta } from "../lib/format";
 import { describeError, ipc } from "../lib/ipc";
-import { ErrorNote, Loading } from "./ui";
+import { EmptyState, ErrorNote, Loading, Note, PathText, Rows, Subheading, Warning } from "./ui";
 
 const KIND: Record<ChangeKind, string> = {
   added: "New folder",
@@ -25,19 +27,17 @@ const DRIVER: Record<Driver, string> = {
 function Row({ c }: { c: Contributor }) {
   const lowerBound = c.baseline === "belowThreshold" && c.changeBytes > 0;
   return (
-    <li className="py-1.5 text-sm">
-      <span className="flex items-baseline gap-2">
-        <span className="w-0 flex-1 truncate font-mono text-xs" title={c.path}>
-          {c.path}
-        </span>
+    <li className="py-2 text-sm">
+      <span className="flex items-baseline gap-3">
+        <PathText path={c.path} className="min-w-0 flex-1" />
         <span
-          className={`shrink-0 tabular-nums ${c.changeBytes > 0 ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-400"}`}
+          className={cx("shrink-0 text-right font-semibold tabular-nums", c.changeBytes > 0 ? "text-warn" : "text-accent")}
         >
           {lowerBound && "at least "}
           {formatDelta(c.changeBytes)}
         </span>
       </span>
-      <span className="block text-xs text-slate-500 dark:text-slate-400">
+      <span className="mt-0.5 block text-xs text-ink-3">
         {KIND[c.kind]}
         {c.beforeBytes !== null && c.kind !== "added" && ` from ${formatBytes(c.beforeBytes)}`}
         {c.kind !== "removed" && ` to ${formatBytes(c.nowBytes)}`}
@@ -77,13 +77,13 @@ export function AnomalyPanel({ scanId }: { scanId: number }) {
   }, [scanId]);
 
   if (error) return <ErrorNote message={error} />;
-  if (note) return <p className="text-sm text-slate-500 dark:text-slate-400">{note}</p>;
+  if (note) return <EmptyState icon={ArrowUpDown}>{note}</EmptyState>;
   if (!report) return <Loading />;
 
   const nothing = report.grew.length === 0 && report.shrank.length === 0 && report.largeFiles.length === 0;
   return (
-    <div className="space-y-4">
-      <p className="text-sm">
+    <div className="animate-fade space-y-4">
+      <p className="text-sm text-ink-2">
         {Math.abs(report.netChangeBytes) < CHANGE_THRESHOLD_BYTES ? (
           <>
             Since {formatDate(report.baseline.finishedAtMs)} the drive's size has not changed noticeably (
@@ -92,64 +92,62 @@ export function AnomalyPanel({ scanId }: { scanId: number }) {
         ) : (
           <>
             Since {formatDate(report.baseline.finishedAtMs)} the drive changed by{" "}
-            <span className="font-semibold tabular-nums">{formatDelta(report.netChangeBytes)}</span> (
-            {formatBytes(report.baseline.totalBytes)} to {formatBytes(report.current.totalBytes)}).
+            <span className="text-2xl font-semibold tracking-[-0.02em] text-ink tabular-nums">
+              {formatDelta(report.netChangeBytes)}
+            </span>{" "}
+            ({formatBytes(report.baseline.totalBytes)} to {formatBytes(report.current.totalBytes)}).
           </>
         )}
       </p>
       {nothing && (
-        <p className="text-sm text-slate-500 dark:text-slate-400">
+        <Note>
           No single folder changed by {formatBytes(report.reportingThresholdBytes)} or more, so the change is many small
           ones.
-        </p>
+        </Note>
       )}
       {report.grew.length > 0 && (
         <div>
-          <h3 className="mb-1 text-sm font-medium">Where it grew</h3>
-          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+          <Subheading>Where it grew</Subheading>
+          <Rows>
             {report.grew.map((c) => (
               <Row key={c.path} c={c} />
             ))}
-          </ul>
+          </Rows>
         </div>
       )}
       {report.shrank.length > 0 && (
         <div>
-          <h3 className="mb-1 text-sm font-medium">Where it shrank</h3>
-          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+          <Subheading>Where it shrank</Subheading>
+          <Rows>
             {report.shrank.map((c) => (
               <Row key={c.path} c={c} />
             ))}
-          </ul>
+          </Rows>
         </div>
       )}
       {report.largeFiles.length > 0 && (
         <div>
-          <h3 className="mb-1 text-sm font-medium">New or bigger large files</h3>
-          <ul className="text-sm">
+          <Subheading>New or bigger large files</Subheading>
+          <Rows className="text-sm">
             {report.largeFiles.map((f) => (
-              <li key={f.path} className="flex gap-2 py-0.5">
-                <span className="w-0 flex-1 truncate font-mono text-xs" title={f.path}>
-                  {f.path}
-                </span>
-                <span className="text-xs text-slate-500 dark:text-slate-400">
+              <li key={f.path} className="flex items-center gap-3 py-2">
+                <PathText path={f.path} className="min-w-0 flex-1" />
+                <span className="shrink-0 text-xs text-ink-3">
                   {f.beforeBytes === null ? "new" : `was ${formatBytes(f.beforeBytes)}`}
                 </span>
-                <span className="w-24 text-right tabular-nums">{formatBytes(f.bytes)}</span>
+                <span className="w-24 shrink-0 text-right font-medium tabular-nums">{formatBytes(f.bytes)}</span>
               </li>
             ))}
-          </ul>
+          </Rows>
         </div>
       )}
-      <p className="text-xs text-slate-500 dark:text-slate-400">
+      <Note fine className="border-t border-line pt-3">
         Not accounted for by the folders above: <span className="tabular-nums">{formatDelta(report.unattributedBytes)}</span>
         {" "}(many smaller changes, and anything under {formatBytes(report.reportingThresholdBytes)}). These are changes in
         space used between two moments; they do not say why a folder changed or that it should be cleaned.
-      </p>
+      </Note>
       {report.caveats.map((w) => (
-        <p key={w} className="text-xs text-amber-700 dark:text-amber-300">
-          {w}
-        </p>
+        <Warning key={w}>{w}</Warning>
       ))}
     </div>
   );

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { Ring, TrendChart } from "./charts";
@@ -57,6 +57,14 @@ describe("TrendChart", () => {
     expect(screen.getByRole("status")).toHaveTextContent("40.0 GB");
     await userEvent.keyboard("{ArrowLeft}");
     expect(screen.getByRole("status")).toHaveTextContent("40.0 GB");
+  });
+
+  it("keeps the keyboard's read-out when the pointer wanders off the chart", async () => {
+    render(<TrendChart points={points} label="Free space on C:" />);
+    await userEvent.tab();
+    await userEvent.keyboard("{ArrowLeft}");
+    fireEvent.pointerLeave(screen.getByRole("img"));
+    expect(screen.getByRole("status")).toHaveTextContent("35.0 GB");
   });
 
   it("draws nothing from fewer than two readings", () => {

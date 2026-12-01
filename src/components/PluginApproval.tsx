@@ -1,14 +1,17 @@
-import { ShieldCheck } from "lucide-react";
+import { Quote, ShieldCheck } from "lucide-react";
 import type { Inspection } from "../bindings/Inspection";
 import { formatBytes, formatDays } from "../lib/format";
-import { RISK } from "../lib/risk";
+import { RISK, RISK_TONE } from "../lib/risk";
+import { Badge, Button, Callout, Fact, Facts, PathText, Rows } from "./ui";
+
 
 /** Text the plugin wrote, set apart so it is never mistaken for Sentinel's own words. */
 function ByPlugin({ children }: { children: string }) {
   return (
-    <blockquote className="border-l-2 border-violet-300 pl-3 text-slate-700 italic dark:border-violet-700 dark:text-slate-300">
+    <blockquote className="rounded-r-control border-l-4 border-dotted border-neutral bg-surface-2 px-3 py-1.5 text-ink-2 italic wrap-anywhere">
+      <Quote className="mr-2 inline size-3 text-ink-3" aria-hidden />
       {children}
-      <span className="ml-2 text-xs text-slate-400 not-italic">(written by the plugin)</span>
+      <span className="ml-2 text-xs text-ink-3 not-italic">(written by the plugin)</span>
     </blockquote>
   );
 }
@@ -31,88 +34,88 @@ export function PluginApproval({
   const p = inspection.plugin;
   return (
     <div className="space-y-4 text-sm">
-      <p className="flex items-start gap-2 rounded-md bg-slate-100 p-3 dark:bg-slate-800">
-        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-hidden />
-        <span>
-          This plugin can only ask Sentinel to offer the folders below for cleanup. It cannot run code, use the
-          network, or remove anything without your confirmation each time. Protected locations stay protected.
-        </span>
-      </p>
+      <Callout tone="accent" icon={ShieldCheck}>
+        This plugin can only ask Sentinel to offer the folders below for cleanup. It cannot run code, use the network,
+        or remove anything without your confirmation each time. Protected locations stay protected.
+      </Callout>
 
-      <dl className="grid grid-cols-[9rem_1fr] gap-y-1">
-        <dt className="text-slate-500">Name</dt>
-        <dd className="font-medium">{p.name}</dd>
-        <dt className="text-slate-500">Author</dt>
-        <dd>{p.author}</dd>
-        <dt className="text-slate-500">Version</dt>
-        <dd>{p.version}</dd>
-        <dt className="text-slate-500">Identifier</dt>
-        <dd className="font-mono text-xs">{p.id}</dd>
-        <dt className="text-slate-500">Fingerprint (SHA-256)</dt>
-        <dd className="font-mono text-xs break-all">{p.sha256}</dd>
-      </dl>
+      <Facts>
+        <Fact term="Name" className="font-semibold wrap-anywhere">
+          {p.name}
+        </Fact>
+        <Fact term="Author" className="wrap-anywhere">
+          {p.author}
+        </Fact>
+        <Fact term="Version" className="wrap-anywhere">
+          {p.version}
+        </Fact>
+        <Fact term="Identifier" className="font-mono text-xs break-all">
+          {p.id}
+        </Fact>
+        <Fact term="Fingerprint (SHA-256)" className="font-mono text-xs break-all">
+          {p.sha256}
+        </Fact>
+      </Facts>
       <ByPlugin>{p.description}</ByPlugin>
 
       {inspection.alreadyInstalled && (
-        <p role="note" className="rounded-md border border-slate-300 p-2 dark:border-slate-700">
-          This exact plugin is already installed. There is nothing to approve.
-        </p>
+        <Callout role="note">This exact plugin is already installed. There is nothing to approve.</Callout>
       )}
       {inspection.replaces && !inspection.alreadyInstalled && (
-        <p
-          role="note"
-          className="rounded-md border border-amber-300 bg-amber-50 p-2 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200"
-        >
+        <Callout tone="warn" role="note">
           This is a different file from the version {inspection.replaces.version} you have installed (fingerprint{" "}
           <span className="font-mono text-xs">{inspection.replaces.sha256.slice(0, 12)}…</span>). Approving replaces
           it. Compare the folders and risks below with what you approved before.
-        </p>
+        </Callout>
       )}
 
       {p.providers.map((prov, i) => {
         const run = inspection.dryRuns[i];
         return (
-          <section key={prov.id} aria-label={prov.name} className="space-y-2 rounded-md border border-slate-200 p-3 dark:border-slate-800">
-            <h3 className="font-medium">{prov.name}</h3>
+          <section
+            key={prov.id}
+            aria-label={prov.name}
+            className="space-y-3 rounded-control border border-line-strong p-4"
+          >
+            <h3 className="font-semibold wrap-anywhere">{prov.name}</h3>
             <ByPlugin>{prov.description}</ByPlugin>
-            <dl className="grid grid-cols-[9rem_1fr] gap-y-1">
-              <dt className="text-slate-500">Looks in</dt>
-              <dd className="font-mono text-xs break-all">{prov.root ?? "(unavailable on this computer)"}</dd>
-              <dt className="text-slate-500">Offers items named</dt>
-              <dd className="font-mono text-xs">{prov.patterns.join(", ")}</dd>
-              <dt className="text-slate-500">Risk (limited by Sentinel)</dt>
-              <dd>{RISK[prov.risk]}</dd>
-              <dt className="text-slate-500">Only items unchanged for</dt>
-              <dd>{formatDays(prov.minAgeDays)}</dd>
-              <dt className="text-slate-500">If removed, it says</dt>
-              <dd>
+            <Facts>
+              <Fact term="Looks in" className="font-mono text-xs break-all">
+                {prov.root ?? "(unavailable on this computer)"}
+              </Fact>
+              <Fact term="Offers items named" className="font-mono text-xs break-all">
+                {prov.patterns.join(", ")}
+              </Fact>
+              <Fact term="Risk (limited by Sentinel)">
+                <Badge tone={RISK_TONE[prov.risk]}>{RISK[prov.risk]}</Badge>
+              </Fact>
+              <Fact term="Only items unchanged for">{formatDays(prov.minAgeDays)}</Fact>
+              <Fact term="If removed, it says">
                 <ByPlugin>{prov.onRemoval}</ByPlugin>
-              </dd>
-            </dl>
+              </Fact>
+            </Facts>
             {run && (
-              <div className="space-y-1">
-                <p>
-                  <span className="font-medium">Right now</span> ({run.root}):{" "}
+              <div className="space-y-1 border-t border-line pt-3">
+                <p className="wrap-anywhere">
+                  <span className="font-semibold">Right now</span> ({run.root}):{" "}
                   {run.eligibleItems.toLocaleString()} {run.eligibleItems === 1 ? "item" : "items"},{" "}
                   {formatBytes(run.eligibleBytes)} would be offered. Nothing is moved by approving.
                 </p>
                 {run.items.length > 0 && (
-                  <ul className="divide-y divide-slate-100 text-xs dark:divide-slate-800">
+                  <Rows className="text-xs">
                     {run.items.map((it) => (
                       <li key={it.path} className="flex gap-3 py-1">
-                        <span className="w-0 flex-1 truncate font-mono" title={it.path}>
-                          {it.path}
-                        </span>
-                        <span className="w-64 truncate text-slate-500" title={it.verdict}>
+                        <PathText path={it.path} className="w-0 flex-1" />
+                        <span className="w-36 shrink-0 truncate text-ink-2 lg:w-64" title={it.verdict}>
                           {it.verdict}
                         </span>
-                        <span className="w-20 text-right tabular-nums">{formatBytes(it.bytes)}</span>
+                        <span className="w-20 shrink-0 text-right tabular-nums">{formatBytes(it.bytes)}</span>
                       </li>
                     ))}
                     {run.moreItems > 0 && (
-                      <li className="py-1 text-slate-500">{run.moreItems.toLocaleString()} more not shown</li>
+                      <li className="py-1 text-ink-3">{run.moreItems.toLocaleString()} more not shown</li>
                     )}
-                  </ul>
+                  </Rows>
                 )}
               </div>
             )}
@@ -121,22 +124,12 @@ export function PluginApproval({
       })}
 
       <div className="flex justify-end gap-2">
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={busy}
-          className="rounded-md border border-slate-300 px-3 py-1.5 hover:bg-slate-100 disabled:opacity-40 dark:border-slate-700 dark:hover:bg-slate-800"
-        >
+        <Button onClick={onCancel} disabled={busy}>
           Cancel
-        </button>
-        <button
-          type="button"
-          onClick={onApprove}
-          disabled={busy || inspection.alreadyInstalled}
-          className="rounded-md bg-emerald-600 px-3 py-1.5 font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
-        >
+        </Button>
+        <Button variant="primary" onClick={onApprove} disabled={busy || inspection.alreadyInstalled} busy={busy}>
           {inspection.replaces ? "Approve and replace" : "Approve this plugin"}
-        </button>
+        </Button>
       </div>
     </div>
   );

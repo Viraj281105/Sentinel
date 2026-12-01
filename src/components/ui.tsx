@@ -13,6 +13,9 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { cx } from "../lib/cx";
+import type { Tone } from "../lib/tone";
+
+export type { Tone };
 
 // ---- Text ---------------------------------------------------------------------------
 
@@ -117,7 +120,7 @@ export const rowButton =
 
 // ---- Buttons ------------------------------------------------------------------------
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "warn" | "link";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "warn" | "danger" | "link";
 
 const BUTTON: Record<ButtonVariant, string> = {
   primary: "bg-accent-fill text-on-accent shadow-glow hover:bg-accent-hover",
@@ -125,6 +128,8 @@ const BUTTON: Record<ButtonVariant, string> = {
   ghost: "text-ink-2 hover:bg-surface-2 hover:text-ink",
   /** For the actions that move files. */
   warn: "bg-warn-fill text-on-warn hover:bg-warn-hover",
+  /** The second, confirming click of a removal. */
+  danger: "border border-danger/50 bg-danger-soft text-danger hover:border-danger",
   link: "text-accent underline-offset-4 hover:underline",
 };
 
@@ -154,10 +159,10 @@ export function Button({
     <button
       type={type}
       className={cx(
-        "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-control font-medium whitespace-nowrap",
+        "inline-flex cursor-pointer items-center justify-center rounded-control font-medium whitespace-nowrap",
         "transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-150",
         "disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none",
-        link ? "gap-1 text-sm" : cx(SIZE[size], "enabled:active:scale-[0.97]"),
+        link ? "min-w-0 gap-1 text-sm" : cx(SIZE[size], "shrink-0 enabled:active:scale-[0.97]"),
         BUTTON[variant],
         className,
       )}
@@ -336,8 +341,6 @@ export function Tabs<T extends string>({
 }
 
 // ---- Status ---------------------------------------------------------------------------
-
-export type Tone = "neutral" | "accent" | "warn" | "danger";
 
 const BADGE: Record<Tone, string> = {
   neutral: "border-line bg-surface-2 text-ink-2",

@@ -1,10 +1,23 @@
-import { Container, Loader2 } from "lucide-react";
+import { Box, Container, Database, Eye, Layers, SquareTerminal } from "lucide-react";
 import { useState } from "react";
 import type { DockerOverview } from "../bindings/DockerOverview";
 import type { PruneCategory } from "../bindings/PruneCategory";
 import type { PruneRisk } from "../bindings/PruneRisk";
 import type { WslInventory } from "../bindings/WslInventory";
-import { ErrorNote, PageHeader, Panel } from "../components/ui";
+import {
+  Badge,
+  Button,
+  Callout,
+  Card,
+  EmptyState,
+  ErrorNote,
+  Note,
+  PageHeader,
+  Panel,
+  Rows,
+  Warning,
+  type Tone,
+} from "../components/ui";
 import { formatBytes, formatDate } from "../lib/format";
 import { describeError, ipc } from "../lib/ipc";
 
@@ -21,54 +34,66 @@ function decimal(bytes: number): string {
 }
 const approx = (b: number | null) => (b === null ? "—" : `≈ ${decimal(b)}`);
 
-const RISK: Record<PruneRisk, { label: string; cls: string }> = {
-  low: { label: "Low risk", cls: "text-emerald-700 dark:text-emerald-400" },
-  medium: { label: "Medium risk", cls: "text-amber-700 dark:text-amber-300" },
-  high: { label: "High risk: can hold data that exists nowhere else", cls: "text-red-700 dark:text-red-400" },
+const RISK: Record<PruneRisk, { label: string; tone: Tone }> = {
+  low: { label: "Low risk", tone: "accent" },
+  medium: { label: "Medium risk", tone: "warn" },
+  high: { label: "High risk: can hold data that exists nowhere else", tone: "danger" },
 };
 const SHOWN = 12;
+
+/** A list row that lights up under the pointer, reaching a little past the panel's text edge. */
+const ROW = "-mx-2 flex items-center gap-3 px-2 py-2 transition-colors duration-150 hover:bg-surface-2";
+/** The size column at the end of a row. */
+const SIZE_COLUMN = "w-24 shrink-0 text-right font-medium tabular-nums";
 
 function PruneCard({ c }: { c: PruneCategory }) {
   const risk = RISK[c.risk];
   return (
-    <li className="py-3">
-      <div className="flex flex-wrap items-baseline gap-x-3">
-        <h3 className="text-sm font-medium">{c.title}</h3>
-        <span className={`text-xs ${risk.cls}`}>{risk.label}</span>
-        <span className="ml-auto text-xs text-slate-500 dark:text-slate-400">
+    <li className="py-4 last:pb-0">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h3 className="text-sm font-semibold">{c.title}</h3>
+        <Badge tone={risk.tone}>{risk.label}</Badge>
+        <span className="ml-auto text-xs text-ink-3 tabular-nums">
           {c.items.length} item{c.items.length === 1 ? "" : "s"}
           {c.itemBytes !== null && ` · listed sizes add up to ${approx(c.itemBytes)}`}
         </span>
       </div>
-      <p className="mt-1 text-sm">
+      <p className="mt-1.5 text-sm tabular-nums">
         {c.dockerReclaimableBytes === null
           ? "Docker gives no reclaimable estimate for this."
           : `Docker's own estimate of what this frees: ${approx(c.dockerReclaimableBytes)}.`}
       </p>
-      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{c.caution}</p>
+      <Note fine className="mt-1">
+        {c.caution}
+      </Note>
       {c.items.length > 0 && (
-        <details className="mt-1">
-          <summary className="cursor-pointer text-xs text-slate-600 dark:text-slate-300">Show what is affected</summary>
-          <ul className="mt-1 text-sm">
-            {c.items.slice(0, SHOWN).map((i) => (
-              <li key={`${i.label}|${i.detail}`} className="flex gap-2 py-0.5">
-                <span className="w-0 flex-1 truncate font-mono text-xs" title={i.label}>
-                  {i.label}
-                </span>
-                <span className="w-0 flex-1 truncate text-xs text-slate-500 dark:text-slate-400" title={i.detail}>
-                  {i.detail}
-                </span>
-                <span className="w-24 text-right tabular-nums">{i.bytes === null ? "" : approx(i.bytes)}</span>
-              </li>
-            ))}
-          </ul>
-          {c.items.length > SHOWN && (
-            <p className="text-xs text-slate-500 dark:text-slate-400">and {c.items.length - SHOWN} more</p>
-          )}
+        <details className="mt-2">
+          <summary className="cursor-pointer rounded-control text-xs text-ink-2 transition-colors hover:text-ink">
+            Show what is affected
+          </summary>
+          <div className="mt-1.5 animate-fade rounded-control bg-surface-2 px-3 py-1.5">
+            <ul className="text-sm">
+              {c.items.slice(0, SHOWN).map((i) => (
+                <li key={`${i.label}|${i.detail}`} className="flex items-center gap-3 py-0.5">
+                  <span className="w-0 flex-1 truncate font-mono text-xs" title={i.label}>
+                    {i.label}
+                  </span>
+                  <span className="w-0 flex-1 truncate text-xs text-ink-3" title={i.detail}>
+                    {i.detail}
+                  </span>
+                  <span className="w-24 shrink-0 text-right tabular-nums">
+                    {i.bytes === null ? "" : approx(i.bytes)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {c.items.length > SHOWN && <p className="py-0.5 text-xs text-ink-3">and {c.items.length - SHOWN} more</p>}
+          </div>
         </details>
       )}
-      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-        Docker's command: <code>{c.command}</code>
+      <p className="mt-2 text-xs text-ink-3">
+        Docker's command:{" "}
+        <code className="rounded-[0.35rem] border border-line bg-surface-2 px-1.5 py-0.5 text-ink-2">{c.command}</code>
       </p>
     </li>
   );
@@ -77,17 +102,17 @@ function PruneCard({ c }: { c: PruneCategory }) {
 function PrunePreview({ d }: { d: DockerOverview }) {
   if (!d.prunePreview) return null;
   return (
-    <Panel title="What Docker's cleanup commands would remove (preview)">
-      <p className="text-xs text-slate-500 dark:text-slate-400">
+    <Panel title="What Docker's cleanup commands would remove (preview)" icon={Eye}>
+      <Callout tone="warn" className="mb-1">
         This is only a preview built from what Docker reported. Sentinel does not run these commands and has no way to
         undo them: pruned images, cache and volumes are deleted outright, not quarantined. The categories overlap, so
         they are not added into one total. If you decide to clean up, run Docker's command yourself in a terminal.
-      </p>
-      <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+      </Callout>
+      <Rows>
         {d.prunePreview.categories.map((c) => (
           <PruneCard key={c.id} c={c} />
         ))}
-      </ul>
+      </Rows>
     </Panel>
   );
 }
@@ -95,112 +120,115 @@ function PrunePreview({ d }: { d: DockerOverview }) {
 function DockerPanels({ d }: { d: DockerOverview }) {
   if (d.state === "notInstalled") {
     return (
-      <Panel title="Docker">
-        <p className="text-sm">Docker is not installed (no docker.exe found).</p>
+      <Panel title="Docker" icon={Container}>
+        <EmptyState>Docker is not installed (no docker.exe found).</EmptyState>
       </Panel>
     );
   }
   if (d.state === "notRunning") {
     return (
-      <Panel title="Docker">
-        <p className="text-sm">
-          Docker is installed but its engine is not running, so nothing can be listed. Sentinel does not start Docker
-          for you; start Docker Desktop and refresh.
-        </p>
+      <Panel title="Docker" icon={Container}>
+        <EmptyState>
+          Docker is installed but its engine is not running, so nothing can be listed. Sentinel does not start Docker for
+          you; start Docker Desktop and refresh.
+        </EmptyState>
         {d.warnings.map((w) => (
-          <p key={w} className="mt-1 text-xs text-amber-700 dark:text-amber-300">
+          <Warning key={w} className="mt-2 break-words">
             {w}
-          </p>
+          </Warning>
         ))}
       </Panel>
     );
   }
   return (
     <>
-      <Panel title={`Docker ${d.serverVersion ?? ""}`.trim()}>
-        <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">
+      <Panel title={`Docker ${d.serverVersion ?? ""}`.trim()} icon={Container}>
+        <Note fine className="mb-2">
           Sizes are the rounded figures Docker prints, so they are approximate. Sentinel only reads: nothing is pruned,
           stopped or removed, and volumes can hold databases and other data you cannot recreate.
-        </p>
-        <ul className="text-sm">
+        </Note>
+        <Rows>
           {d.usage.map((u) => (
-            <li key={u.kind} className="flex gap-2 py-0.5">
-              <span className="w-36">{u.kind}</span>
-              <span className="w-28 text-xs text-slate-500 dark:text-slate-400">
+            <li key={u.kind} className="flex items-center gap-3 py-2 text-sm">
+              <span className="w-32 shrink-0 font-medium">{u.kind}</span>
+              <span className="w-28 shrink-0 text-xs text-ink-3 tabular-nums">
                 {u.total ?? "?"} total · {u.active ?? "?"} active
               </span>
-              <span className="w-28 text-right tabular-nums">{approx(u.sizeBytes)}</span>
-              <span className="flex-1 text-right text-xs text-slate-500 dark:text-slate-400">
+              <span className="w-24 shrink-0 text-right text-base font-semibold tracking-[-0.01em] tabular-nums">
+                {approx(u.sizeBytes)}
+              </span>
+              <span className="min-w-0 flex-1 text-right text-xs text-ink-2 tabular-nums">
                 {u.reclaimableBytes !== null && u.reclaimableBytes > 0
                   ? `Docker counts ${approx(u.reclaimableBytes)} as reclaimable`
                   : ""}
               </span>
             </li>
           ))}
-        </ul>
+        </Rows>
         {d.warnings.map((w) => (
-          <p key={w} className="mt-2 text-xs text-amber-700 dark:text-amber-300">
+          <Warning key={w} className="mt-2 break-words">
             {w}
-          </p>
+          </Warning>
         ))}
       </Panel>
 
       <PrunePreview d={d} />
 
-      <Panel title={`Images (${d.images.length})`}>
+      <Panel title={`Images (${d.images.length})`} icon={Layers}>
         {d.images.length === 0 ? (
-          <p className="text-sm">No images.</p>
+          <Note>No images.</Note>
         ) : (
-          <ul className="text-sm">
+          <Rows className="text-sm">
             {d.images.map((i) => (
-              <li key={`${i.id}|${i.repository}|${i.tag}`} className="flex gap-2 py-0.5">
+              <li key={`${i.id}|${i.repository}|${i.tag}`} className={ROW}>
                 <span className="w-0 flex-1 truncate font-mono text-xs" title={i.id}>
                   {i.dangling ? "<untagged>" : `${i.repository}:${i.tag}`}
                 </span>
-                <span className="text-xs text-slate-500 dark:text-slate-400">
+                <span className="text-right text-xs text-ink-3">
                   {i.created} · {i.containers === 0 ? "no containers" : `${i.containers} container${i.containers === 1 ? "" : "s"}`}
                 </span>
-                <span className="w-24 text-right tabular-nums">{approx(i.sizeBytes)}</span>
+                <span className={SIZE_COLUMN}>{approx(i.sizeBytes)}</span>
               </li>
             ))}
-          </ul>
+          </Rows>
         )}
       </Panel>
 
-      <Panel title={`Containers (${d.containers.length})`}>
+      <Panel title={`Containers (${d.containers.length})`} icon={Box}>
         {d.containers.length === 0 ? (
-          <p className="text-sm">No containers.</p>
+          <Note>No containers.</Note>
         ) : (
-          <ul className="text-sm">
+          <Rows className="text-sm">
             {d.containers.map((c) => (
-              <li key={c.id} className="flex gap-2 py-0.5">
-                <span className="w-0 flex-1 truncate">{c.name}</span>
-                <span className="w-0 flex-1 truncate font-mono text-xs">{c.image}</span>
-                <span className="text-xs text-slate-500 dark:text-slate-400">{c.status}</span>
+              <li key={c.id} className={ROW}>
+                <span className="w-0 flex-1 truncate font-medium">{c.name}</span>
+                <span className="w-0 flex-1 truncate font-mono text-xs text-ink-2">{c.image}</span>
+                {/* A fixed width, so the image names line up from row to row. */}
+                <span className="w-44 shrink-0 text-right text-xs text-ink-3">{c.status}</span>
               </li>
             ))}
-          </ul>
+          </Rows>
         )}
       </Panel>
 
-      <Panel title={`Volumes (${d.volumes.length})`}>
+      <Panel title={`Volumes (${d.volumes.length})`} icon={Database}>
         {d.volumes.length === 0 ? (
-          <p className="text-sm">No volumes.</p>
+          <Note>No volumes.</Note>
         ) : (
-          <ul className="text-sm">
+          <Rows className="text-sm">
             {d.volumes.map((v) => (
-              <li key={v.name} className="flex gap-2 py-0.5">
+              <li key={v.name} className={ROW}>
                 <span className="w-0 flex-1 truncate font-mono text-xs" title={v.name}>
                   {v.name}
                 </span>
-                <span className="text-xs text-slate-500 dark:text-slate-400">
+                <span className="text-right text-xs text-ink-3">
                   {v.composeProject ? `Compose: ${v.composeProject} · ` : ""}
                   {v.links === null ? "" : v.links === 0 ? "no container uses it" : `${v.links} in use`}
                 </span>
-                <span className="w-24 text-right tabular-nums">{approx(v.sizeBytes)}</span>
+                <span className={SIZE_COLUMN}>{approx(v.sizeBytes)}</span>
               </li>
             ))}
-          </ul>
+          </Rows>
         )}
       </Panel>
     </>
@@ -209,42 +237,42 @@ function DockerPanels({ d }: { d: DockerOverview }) {
 
 function WslPanel({ w }: { w: WslInventory }) {
   return (
-    <Panel title={`WSL distributions (${w.distros.length})`}>
-      <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">
+    <Panel title={`WSL distributions (${w.distros.length})`} icon={SquareTerminal}>
+      <Note fine className="mb-2">
         Read from the registry; Sentinel does not run wsl.exe, so running state is not shown. Each distribution's disk is
         its whole filesystem and only grows until it is compacted, so Sentinel never offers to delete or shrink one.
         Total on disk: {formatBytes(w.totalDiskBytes)}.
-      </p>
+      </Note>
       {w.distros.length === 0 ? (
-        <p className="text-sm">No WSL distributions are registered for this user.</p>
+        <Note>No WSL distributions are registered for this user.</Note>
       ) : (
-        <ul className="text-sm">
+        <Rows className="text-sm">
           {w.distros.map((d) => (
-            <li key={d.name} className="py-1">
-              <span className="flex gap-2">
+            <li key={d.name} className="py-2">
+              <span className="flex items-center gap-3">
                 <span className="w-0 flex-1 truncate font-medium">
                   {d.name}
                   {d.isDefault ? " (default)" : ""}
                 </span>
-                <span className="text-xs text-slate-500 dark:text-slate-400">
+                <span className="text-xs text-ink-3">
                   {d.dockerDesktop ? "Docker Desktop · " : ""}WSL {d.version ?? "?"}
                 </span>
-                <span className="w-24 text-right tabular-nums">{d.disks.length ? formatBytes(d.diskBytes) : "—"}</span>
+                <span className={SIZE_COLUMN}>{d.disks.length ? formatBytes(d.diskBytes) : "—"}</span>
               </span>
               {d.disks.map((k) => (
-                <span key={k.path} className="block truncate text-xs text-slate-500 dark:text-slate-400" title={k.path}>
+                <span key={k.path} className="mt-0.5 block truncate text-xs text-ink-3" title={k.path}>
                   {k.path} · {formatBytes(k.bytes)}
                   {k.modifiedMs !== null && ` · changed ${formatDate(k.modifiedMs)}`}
                 </span>
               ))}
             </li>
           ))}
-        </ul>
+        </Rows>
       )}
       {w.warnings.map((x) => (
-        <p key={x} className="mt-2 text-xs text-amber-700 dark:text-amber-300">
+        <Warning key={x} className="mt-2 break-words">
           {x}
-        </p>
+        </Warning>
       ))}
     </Panel>
   );
@@ -269,28 +297,24 @@ export function Containers() {
   return (
     <>
       <PageHeader title="Containers" subtitle="Docker images, containers and volumes, and WSL distributions. Read-only." />
-      <div className="mb-6 flex items-start gap-4">
-        <p className="flex-1 text-sm text-slate-600 dark:text-slate-300">
+      <Card className="mb-4 flex flex-wrap items-center gap-4 p-5">
+        <p className="min-w-60 flex-1 text-sm text-ink-2">
           Asks Docker's command-line client a fixed set of read-only questions. It never starts Docker or changes
           anything.
         </p>
-        <button
-          type="button"
-          onClick={() => void run()}
+        <Button
+          variant="primary"
+          icon={Container}
+          busy={state.s === "loading"}
           disabled={state.s === "loading"}
-          className="flex shrink-0 items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-40"
+          onClick={() => void run()}
         >
-          {state.s === "loading" ? (
-            <Loader2 className="size-4 animate-spin" aria-hidden />
-          ) : (
-            <Container className="size-4" aria-hidden />
-          )}
           {state.s === "done" ? "Refresh" : "Inspect"}
-        </button>
-      </div>
+        </Button>
+      </Card>
       {state.s === "error" && <ErrorNote message={state.message} />}
       {state.s === "done" && (
-        <div className="space-y-6">
+        <div className="stagger space-y-4">
           <DockerPanels d={state.docker} />
           <WslPanel w={state.wsl} />
         </div>

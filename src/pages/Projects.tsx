@@ -1,5 +1,14 @@
 import { open } from "@tauri-apps/plugin-dialog";
-import { ChevronDown, ChevronRight, FolderPlus, GitBranch, Loader2, RefreshCw, Trash2 } from "lucide-react";
+import {
+  Boxes,
+  ChevronDown,
+  ChevronRight,
+  FolderPlus,
+  FolderSearch,
+  GitBranch,
+  RefreshCw,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { ArtifactKind } from "../bindings/ArtifactKind";
 import type { Ecosystem } from "../bindings/Ecosystem";
@@ -9,8 +18,24 @@ import type { ProjectSearch } from "../bindings/ProjectSearch";
 import { JvmCaches } from "../components/JvmCaches";
 import { ProjectCleanup } from "../components/ProjectCleanup";
 import { RuntimeInventory } from "../components/RuntimeInventory";
-import { ErrorNote, Loading, PageHeader, Panel } from "../components/ui";
-import { formatAge, formatBytes, formatDateTime } from "../lib/format";
+import {
+  Badge,
+  Button,
+  EmptyState,
+  ErrorNote,
+  IconButton,
+  Loading,
+  Meter,
+  PageHeader,
+  Panel,
+  PathText,
+  rowButton,
+  Rows,
+  Select,
+  Warning,
+} from "../components/ui";
+import { cx } from "../lib/cx";
+import { formatAge, formatBytes, formatDateTime, percent } from "../lib/format";
 import { describeError, ipc } from "../lib/ipc";
 import { RUNTIME_NAMES } from "../lib/runtimes";
 
@@ -63,68 +88,57 @@ const leaf = (path: string) => path.split("\\").filter(Boolean).pop() ?? path;
 
 type Sort = "rebuildable" | "activity" | "name";
 
-function Chip({ children }: { children: string }) {
-  return (
-    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-      {children}
-    </span>
-  );
-}
-
-function ProjectRow({ p, now }: { p: Project; now: number }) {
+/** `largest` is the biggest rebuildable size in the list; the bar is drawn relative to it. */
+function ProjectRow({ p, now, largest }: { p: Project; now: number; largest: number }) {
   const [open, setOpen] = useState(false);
   const inactive = isInactive(p, now);
   const rb = rebuildable(p);
+  const Chevron = open ? ChevronDown : ChevronRight;
   return (
-    <li className="py-2">
+    <li className="py-1.5">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="flex w-full items-start gap-3 rounded-md px-2 py-1 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
+        className={cx(rowButton, "flex items-start gap-3 px-2 py-1.5 text-sm")}
       >
-        {open ? (
-          <ChevronDown className="mt-0.5 size-4 shrink-0 text-slate-400" aria-hidden />
-        ) : (
-          <ChevronRight className="mt-0.5 size-4 shrink-0 text-slate-400" aria-hidden />
-        )}
+        <Chevron className="mt-0.5 size-4 shrink-0 text-ink-3" aria-hidden />
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-1.5">
-            <span className="font-medium">{p.name}</span>
+            <span className="min-w-0 font-medium break-words">{p.name}</span>
             {p.ecosystems.map((e) => (
-              <Chip key={e}>{ECOSYSTEM[e]}</Chip>
+              <Badge key={e}>{ECOSYSTEM[e]}</Badge>
             ))}
-            {p.git && <GitBranch className="size-3.5 text-slate-400" aria-label="Git repository" />}
+            {p.git && <GitBranch className="size-3.5 text-ink-3" aria-label="Git repository" />}
           </span>
-          <span className="block truncate font-mono text-xs text-slate-500 dark:text-slate-400" title={p.path}>
-            {p.path}
-          </span>
+          <PathText path={p.path} className="mt-0.5 block text-ink-3" />
         </span>
-        <span className="w-40 shrink-0 text-right text-xs text-slate-500 dark:text-slate-400">
+        <span className="flex w-32 shrink-0 flex-col items-end gap-1 text-right text-xs text-ink-2">
           {p.lastActivityMs === null ? "activity unknown" : `changed ${formatAge(p.lastActivityMs, now)}`}
-          {inactive && <span className="ml-1 font-medium text-amber-700 dark:text-amber-300">· inactive</span>}
-        </span>
-        <span className="w-28 shrink-0 text-right tabular-nums" title="Space in folders the project's tools can rebuild">
-          {rb > 0 ? formatBytes(rb) : "—"}
+          {inactive && <Badge tone="warn">· inactive</Badge>}
         </span>
         <span
-          className="w-24 shrink-0 text-right text-xs tabular-nums text-slate-500 dark:text-slate-400"
-          title="Whole project folder"
+          className="flex w-24 shrink-0 flex-col items-end gap-1.5 font-semibold tabular-nums"
+          title="Space in folders the project's tools can rebuild"
         >
+          {rb > 0 ? formatBytes(rb) : "—"}
+          {rb > 0 && <Meter percent={percent(rb, largest)} className="!h-1" />}
+        </span>
+        <span className="w-18 shrink-0 text-right text-xs text-ink-3 tabular-nums" title="Whole project folder">
           {p.totalBytes === null ? "" : formatBytes(p.totalBytes)}
         </span>
       </button>
       {open && (
-        <div className="ml-9 mt-2 grid gap-2 text-sm md:grid-cols-2">
-          <div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Package managers</p>
+        <div className="mt-2 mb-1 ml-9 grid animate-fade gap-4 rounded-control bg-surface-2 p-3 text-sm md:grid-cols-2">
+          <div className="min-w-0 break-words">
+            <p className="text-xs text-ink-3">Package managers</p>
             <p>{p.packageManagers.length ? p.packageManagers.map((m) => PM[m]).join(", ") : "None identified"}</p>
-            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Runtime requirements</p>
+            <p className="mt-2 text-xs text-ink-3">Runtime requirements</p>
             {p.runtimes.length ? (
               <ul>
                 {p.runtimes.map((r) => (
                   <li key={`${r.source}-${r.version}`}>
-                    {RUNTIME_NAMES[r.runtime]} {r.version} <span className="text-xs text-slate-500">({r.source})</span>
+                    {RUNTIME_NAMES[r.runtime]} {r.version} <span className="text-xs text-ink-3">({r.source})</span>
                   </li>
                 ))}
               </ul>
@@ -132,15 +146,17 @@ function ProjectRow({ p, now }: { p: Project; now: number }) {
               <p>None declared</p>
             )}
           </div>
-          <div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Rebuildable folders</p>
+          <div className="min-w-0 break-words">
+            <p className="text-xs text-ink-3">Rebuildable folders</p>
             {p.artifacts.length ? (
-              <ul>
+              <ul className="space-y-1">
                 {p.artifacts.map((a) => (
                   <li key={a.path} title={a.path}>
                     {ARTIFACT[a.kind]} <span className="font-mono text-xs">{leaf(a.path)}</span>:{" "}
-                    <span className="tabular-nums">{a.bytes === null ? "not measured" : formatBytes(a.bytes)}</span>
-                    <span className="block text-xs text-slate-500 dark:text-slate-400">{a.restoredBy}</span>
+                    <span className="font-medium tabular-nums">
+                      {a.bytes === null ? "not measured" : formatBytes(a.bytes)}
+                    </span>
+                    <span className="block text-xs text-ink-3">{a.restoredBy}</span>
                   </li>
                 ))}
               </ul>
@@ -148,9 +164,9 @@ function ProjectRow({ p, now }: { p: Project; now: number }) {
               <p>None found</p>
             )}
             {p.warnings.map((w) => (
-              <p key={w} className="mt-1 text-xs text-amber-700 dark:text-amber-300">
+              <Warning key={w} className="mt-2">
                 {w}
-              </p>
+              </Warning>
             ))}
           </div>
         </div>
@@ -220,6 +236,7 @@ export function Projects() {
   }, [searches, sort]);
 
   const totalRebuildable = projects.reduce((s, p) => s + rebuildable(p), 0);
+  const largestRebuildable = projects.reduce((max, p) => Math.max(max, rebuildable(p)), 0);
   const inactive = projects.filter((p) => isInactive(p, now));
   const inactiveRebuildable = inactive.reduce((s, p) => s + rebuildable(p), 0);
 
@@ -230,58 +247,51 @@ export function Projects() {
         subtitle="Development projects in folders you choose, and the space their rebuildable folders use."
       />
       <div className="space-y-4">
-        <Panel title="Folders searched">
+        <Panel title="Folders searched" icon={FolderSearch}>
           {searches === null && !error && <Loading />}
           {searches?.length === 0 && (
-            <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">
-              Choose a folder where you keep code. Sentinel reads project files there; it never runs install scripts,
-              builds or Git commands.
-            </p>
+            <div className="mb-3">
+              <EmptyState>
+                Choose a folder where you keep code. Sentinel reads project files there; it never runs install scripts,
+                builds or Git commands.
+              </EmptyState>
+            </div>
           )}
-          <ul className="mb-3 divide-y divide-slate-100 text-sm dark:divide-slate-800">
+          <Rows className="mb-3 text-sm">
             {searches?.map((s) => (
-              <li key={s.root} className="flex items-center gap-3 py-2">
-                <span className="flex-1">
-                  <span className="font-mono text-xs">{s.root}</span>
-                  <span className="block text-xs text-slate-500 dark:text-slate-400">
+              <li key={s.root} className="flex items-center gap-2 py-2">
+                <span className="min-w-0 flex-1">
+                  <PathText path={s.root} className="block" />
+                  <span className="block text-xs text-ink-3">
                     {s.detection.projects.length} projects · searched {formatDateTime(s.searchedAtMs)}
                     {s.detection.truncated && " · stopped at a safety limit, some projects may be missing"}
                   </span>
                 </span>
-                <button
-                  type="button"
+                <IconButton
+                  label={`Search ${s.root} again`}
+                  icon={RefreshCw}
+                  busy={busy === s.root}
                   onClick={() => void run(s.root)}
                   disabled={busy !== null}
-                  aria-label={`Search ${s.root} again`}
-                  className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-40 dark:hover:bg-slate-800"
-                >
-                  {busy === s.root ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <RefreshCw className="size-4" aria-hidden />}
-                </button>
-                <button
-                  type="button"
+                />
+                <IconButton
+                  label={`Stop tracking ${s.root}`}
+                  icon={Trash2}
                   onClick={() => void remove(s.root)}
                   disabled={busy !== null}
-                  aria-label={`Stop tracking ${s.root}`}
-                  className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-40 dark:hover:bg-slate-800"
-                >
-                  <Trash2 className="size-4" aria-hidden />
-                </button>
+                />
               </li>
             ))}
-          </ul>
-          <button
-            type="button"
+          </Rows>
+          <Button
+            variant="primary"
+            icon={FolderPlus}
+            busy={busy !== null && !searches?.some((s) => s.root === busy)}
             onClick={() => void addFolder()}
             disabled={busy !== null}
-            className="flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-40"
           >
-            {busy !== null && !searches?.some((s) => s.root === busy) ? (
-              <Loader2 className="size-4 animate-spin" aria-hidden />
-            ) : (
-              <FolderPlus className="size-4" aria-hidden />
-            )}
             Add folder…
-          </button>
+          </Button>
           {error && (
             <div className="mt-3">
               <ErrorNote message={error} />
@@ -297,35 +307,33 @@ export function Projects() {
         )}
 
         {projects.length > 0 && (
-          <Panel title={`${projects.length} projects`}>
-            <p className="mb-3 text-sm">
-              <span className="font-semibold tabular-nums">{formatBytes(totalRebuildable)}</span> in folders the
-              projects' own tools can rebuild.{" "}
+          <Panel title={`${projects.length} projects`} icon={Boxes}>
+            <p className="mb-4 text-sm text-ink-2">
+              <span className="mr-1.5 text-3xl font-semibold tracking-[-0.02em] text-ink tabular-nums">
+                {formatBytes(totalRebuildable)}
+              </span>{" "}
+              in folders the projects' own tools can rebuild.{" "}
               {inactive.length > 0 && (
                 <>
-                  <span className="font-semibold tabular-nums">{formatBytes(inactiveRebuildable)}</span> of that belongs
-                  to {inactive.length} {inactive.length === 1 ? "project" : "projects"} unchanged for more than{" "}
+                  <span className="font-semibold text-ink tabular-nums">{formatBytes(inactiveRebuildable)}</span> of that
+                  belongs to {inactive.length} {inactive.length === 1 ? "project" : "projects"} unchanged for more than{" "}
                   {INACTIVE_DAYS} days.
                 </>
               )}
             </p>
-            <label className="mb-2 flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+            <label className="mb-2 flex items-center gap-2 text-sm text-ink-2">
               Sort by
-              <select
-                value={sort}
-                onChange={(e) => setSort(e.target.value as Sort)}
-                className="rounded-md border border-slate-300 bg-transparent px-2 py-1 text-slate-900 dark:border-slate-700 dark:text-slate-100"
-              >
+              <Select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
                 <option value="rebuildable">Rebuildable space</option>
                 <option value="activity">Least recently changed</option>
                 <option value="name">Name</option>
-              </select>
+              </Select>
             </label>
-            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+            <Rows>
               {projects.map((p) => (
-                <ProjectRow key={p.path} p={p} now={now} />
+                <ProjectRow key={p.path} p={p} now={now} largest={largestRebuildable} />
               ))}
-            </ul>
+            </Rows>
           </Panel>
         )}
         <RuntimeInventory />

@@ -58,6 +58,18 @@ fn bytes_text(b: u64) -> String {
     }
 }
 
+/// A vocabulary key as words: `developerDependencies` reads "developer dependencies".
+fn words(key: &str) -> String {
+    let mut out = String::with_capacity(key.len() + 4);
+    for c in key.chars() {
+        if c.is_uppercase() {
+            out.push(' ');
+        }
+        out.extend(c.to_lowercase());
+    }
+    out
+}
+
 impl StructuredQuery {
     /// The query in plain words, for showing a person exactly what is being asked.
     pub fn describe(&self) -> String {
@@ -66,7 +78,8 @@ impl StructuredQuery {
             Target::Files => "Files".to_owned(),
         }];
         if !self.categories.is_empty() {
-            parts.push(format!("in the categories {}", self.categories.join(", ")));
+            let named: Vec<String> = self.categories.iter().map(|c| words(c)).collect();
+            parts.push(format!("in the categories {}", named.join(", ")));
         }
         if let Some(p) = &self.path_contains {
             parts.push(format!("whose path contains \"{p}\""));
@@ -242,6 +255,16 @@ mod tests {
         );
         let q = parse_query(r#"{"target":"files"}"#, &vocab()).unwrap();
         assert_eq!(q.describe(), "Files, largest first, up to 20");
+        // Category keys are read out as words, not as the identifiers the schema uses.
+        let q = parse_query(
+            r#"{"target":"folders","categories":["developerDependencies","userData"]}"#,
+            &vocab(),
+        )
+        .unwrap();
+        assert_eq!(
+            q.describe(),
+            "Folders, in the categories developer dependencies, user data, largest first, up to 20"
+        );
     }
 
     #[test]

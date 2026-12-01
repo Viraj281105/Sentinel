@@ -1,10 +1,10 @@
-import { Eye, Loader2 } from "lucide-react";
+import { Archive, Eye } from "lucide-react";
 import { useState } from "react";
 import type { PreviewResponse } from "../bindings/PreviewResponse";
 import { formatBytes } from "../lib/format";
 import { describeError, ipc } from "../lib/ipc";
 import { PreviewResult } from "./PreviewResult";
-import { ErrorNote, Panel } from "./ui";
+import { Button, ErrorNote, Note, Panel } from "./ui";
 
 interface Props {
   /** Paths of the projects that looked inactive in the saved search results. */
@@ -29,33 +29,29 @@ export function ProjectCleanup({ projects, bytes }: Props) {
   };
 
   return (
-    <Panel title="Clean up inactive projects">
+    <Panel title="Clean up inactive projects" icon={Archive}>
       <div className="flex items-start gap-4">
-        <div className="flex-1 space-y-1.5 text-sm">
-          <p>
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <p className="text-sm">
             {projects.length} {projects.length === 1 ? "project has" : "projects have"} not changed for 90 days and
-            hold <span className="font-semibold tabular-nums">{formatBytes(bytes)}</span> in rebuildable folders
-            (node_modules, virtual environments, build output).
+            hold <span className="text-xl font-semibold tracking-[-0.02em] tabular-nums">{formatBytes(bytes)}</span> in
+            rebuildable folders (node_modules, virtual environments, build output).
           </p>
-          <p className="text-slate-500 dark:text-slate-400">
+          <Note>
             A preview checks each project again first. Folders Git tracks, projects changed recently and anything
-            uncertain are left alone. Moved folders stay restorable for 14 days; the project needs a reinstall or
-            rebuild before it runs again.
-          </p>
+            uncertain are left alone. Moved folders stay restorable for 14 days; the project needs a reinstall or rebuild
+            before it runs again.
+          </Note>
         </div>
-        <button
-          type="button"
+        <Button
+          variant="primary"
+          icon={Eye}
+          busy={state.s === "loading"}
           onClick={() => void run()}
           disabled={state.s === "loading"}
-          className="flex shrink-0 items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-40"
         >
-          {state.s === "loading" ? (
-            <Loader2 className="size-4 animate-spin" aria-hidden />
-          ) : (
-            <Eye className="size-4" aria-hidden />
-          )}
           {state.s === "done" ? "Preview again" : "Preview cleanup"}
-        </button>
+        </Button>
       </div>
       {state.s === "error" && (
         <div className="mt-4">

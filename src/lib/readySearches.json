@@ -1,0 +1,44 @@
+[
+  {
+    "id": "folders",
+    "label": "Biggest folders",
+    "detail": "Where most of the space is",
+    "outermostOnly": true,
+    "query": { "target": "folders", "sort": "sizeDesc", "limit": 200 }
+  },
+  {
+    "id": "files",
+    "label": "Biggest files",
+    "detail": "The largest single files",
+    "outermostOnly": false,
+    "query": { "target": "files", "sort": "sizeDesc", "limit": 50 }
+  },
+  {
+    "id": "untouched",
+    "label": "Untouched for 6 months",
+    "detail": "Folders with no recent change",
+    "outermostOnly": true,
+    "query": { "target": "folders", "olderThanDays": 180, "sort": "sizeDesc", "limit": 200 }
+  },
+  {
+    "id": "dependencies",
+    "label": "Developer dependencies",
+    "detail": "node_modules, virtual environments",
+    "outermostOnly": true,
+    "query": { "target": "folders", "categories": ["developerDependencies"], "sort": "sizeDesc", "limit": 200 }
+  },
+  {
+    "id": "caches",
+    "label": "Package caches",
+    "detail": "Downloads kept by package managers",
+    "outermostOnly": true,
+    "query": { "target": "folders", "categories": ["packageCaches"], "sort": "sizeDesc", "limit": 200 }
+  },
+  {
+    "id": "build",
+    "label": "Build output",
+    "detail": "Generated files and tool caches",
+    "outermostOnly": true,
+    "query": { "target": "folders", "categories": ["buildArtifacts"], "sort": "sizeDesc", "limit": 200 }
+  }
+]
