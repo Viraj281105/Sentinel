@@ -121,10 +121,10 @@ Security review, fuzzing of path handling, performance budget, public-release do
 Order of future work (direction approved 2026-12-01; each phase still needs its design):
 [superpowers/specs/2026-12-01-sentinel-roadmap-design.md](superpowers/specs/2026-12-01-sentinel-roadmap-design.md).
 
-Release 0.1.0 is a candidate (Phase 12, item 5). Before publishing: the remaining checks in
-docs/RELEASING.md ("Before tagging a version"): a clean account, the tray menu, audits on the day.
-Also before publishing: the upgrade path (hide "Delete the application data" during an upgrade,
-keep the startup entry), and a look at the redesigned interface in the real window.
+Release 0.1.0 is not published yet. Before publishing: phase 1 of the roadmap above (cleanup
+that actually frees space; not started, its design is still open), then the remaining checks in
+docs/RELEASING.md ("Before tagging a version"): a clean account, the tray menu, audits on the day,
+one interactive upgrade by hand, and a look at the redesigned interface in the real window.
 After it: the maintenance items from docs/ANALYSIS.md.
 
 ## Completed first milestone (historical)
