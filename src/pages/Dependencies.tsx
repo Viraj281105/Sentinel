@@ -12,13 +12,15 @@ function Results({ g }: { g: DependencyGraph }) {
     g.edges.filter((e) => e.kind === "requires" && e.to === runtimeId).map((e) => ({ e, project: node.get(e.from) }));
   const missing = g.nodes.filter((n) => n.kind === "missingRuntime");
   const installs = g.footprints.filter((f) => node.has(f.runtime));
+  const unstated = g.projectsWithoutRequirements.length;
 
   return (
     <div className="stagger space-y-4">
       <Note fine>
         A project is linked to an install only when a version it states (<code>engines.node</code>,{" "}
-        <code>.python-version</code>, <code>rust-version</code>, ...) is met by that install. {g.projectsWithoutRequirements.length}{" "}
-        of your projects state no runtime version, so Sentinel does not guess which install they use. Artifact sizes are
+        <code>.python-version</code>, <code>rust-version</code>, ...) is met by that install. {unstated}{" "}
+        of your projects {unstated === 1 ? "states" : "state"} no runtime version, so Sentinel does not guess which
+        install {unstated === 1 ? "it uses" : "they use"}. Artifact sizes are
         rebuildable folders such as <code>node_modules</code>; a project met by several installs is counted under each.
       </Note>
 

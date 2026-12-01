@@ -1,5 +1,5 @@
 import { Archive, Eye } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { PreviewResponse } from "../bindings/PreviewResponse";
 import { formatBytes } from "../lib/format";
 import { describeError, ipc } from "../lib/ipc";
@@ -13,18 +13,30 @@ interface Props {
   bytes: number;
 }
 
+type State =
+  | { s: "idle" }
+  | { s: "loading"; asked: string }
+  | { s: "done"; asked: string; projects: string[]; response: PreviewResponse }
+  | { s: "error"; asked: string; message: string };
+
 /** Preview and clean up the rebuildable folders of inactive projects. */
 export function ProjectCleanup({ projects, bytes }: Props) {
-  const [state, setState] = useState<
-    { s: "idle" } | { s: "loading" } | { s: "done"; response: PreviewResponse } | { s: "error"; message: string }
-  >({ s: "idle" });
+  // Which projects are meant, whatever order the page happens to list them in.
+  const asked = [...projects].sort().join("\n");
+  const [state, setState] = useState<State>({ s: "idle" });
+  const latest = useRef(0);
+  // A preview (or its error) belongs to the projects it was made for. Once those change it is
+  // dropped, so what is confirmed is always what is shown.
+  if (state.s !== "idle" && state.asked !== asked) setState({ s: "idle" });
 
   const run = async () => {
-    setState({ s: "loading" });
+    const request = ++latest.current;
+    setState({ s: "loading", asked });
     try {
-      setState({ s: "done", response: await ipc.projectCleanupPreview(projects) });
+      const response = await ipc.projectCleanupPreview(projects);
+      if (request === latest.current) setState({ s: "done", asked, projects, response });
     } catch (err) {
-      setState({ s: "error", message: describeError(err) });
+      if (request === latest.current) setState({ s: "error", asked, message: describeError(err) });
     }
   };
 
@@ -63,7 +75,7 @@ export function ProjectCleanup({ projects, bytes }: Props) {
           key={state.response.operationId}
           response={state.response}
           providerName="Rebuildable folders in inactive projects"
-          onRun={(paths) => ipc.projectCleanupRun(projects, paths)}
+          onRun={(paths) => ipc.projectCleanupRun(state.projects, paths)}
           onMoved={() => undefined}
         />
       )}

@@ -1,20 +1,9 @@
-import { Quote, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import type { Inspection } from "../bindings/Inspection";
 import { formatBytes, formatDays } from "../lib/format";
 import { RISK, RISK_TONE } from "../lib/risk";
+import { ByPlugin } from "./ByPlugin";
 import { Badge, Button, Callout, Fact, Facts, PathText, Rows } from "./ui";
-
-
-/** Text the plugin wrote, set apart so it is never mistaken for Sentinel's own words. */
-function ByPlugin({ children }: { children: string }) {
-  return (
-    <blockquote className="rounded-r-control border-l-4 border-dotted border-neutral bg-surface-2 px-3 py-1.5 text-ink-2 italic wrap-anywhere">
-      <Quote className="mr-2 inline size-3 text-ink-3" aria-hidden />
-      {children}
-      <span className="ml-2 text-xs text-ink-3 not-italic">(written by the plugin)</span>
-    </blockquote>
-  );
-}
 
 /**
  * Everything a person needs to decide: who wrote it, exactly which folders on this computer it

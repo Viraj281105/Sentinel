@@ -119,7 +119,7 @@ describe("Projects page", () => {
     render(<Projects />);
     await userEvent.click(await screen.findByRole("button", { name: "Stop tracking D:\\Projects" }));
     expect(calls).toContainEqual({ cmd: "remove_project_search", args: { root: "D:\\Projects" } });
-    expect(screen.queryByText("1 projects")).not.toBeInTheDocument();
+    expect(screen.queryByText("1 project")).not.toBeInTheDocument();
     const list = screen.getByText("Folders searched").closest("section") as HTMLElement;
     expect(within(list).queryByText("D:\\Projects")).not.toBeInTheDocument();
   });
@@ -192,5 +192,14 @@ describe("inactive project cleanup", () => {
       cmd: "project_cleanup_run",
       args: { projects: ["D:\\Projects\\old-api"], approved: [venv] },
     });
+  });
+});
+
+describe("Projects page, a single project", () => {
+  it("counts it in the singular", async () => {
+    mockBackend([search("D:\\Projects", [active])]);
+    render(<Projects />);
+    expect(await screen.findByRole("heading", { name: "1 project" })).toBeInTheDocument();
+    expect(screen.getByText(/1 project · searched/)).toBeInTheDocument();
   });
 });

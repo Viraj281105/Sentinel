@@ -157,6 +157,11 @@ fn dedupe(all: Vec<Candidate>) -> Vec<Candidate> {
     kept.into_iter().map(|(_, c)| c).collect()
 }
 
+/// "1 item", "2 items".
+fn items_of(n: u64) -> String {
+    format!("{n} {}", if n == 1 { "item" } else { "items" })
+}
+
 pub fn plan(
     candidates: &[Candidate],
     target_bytes: u64,
@@ -218,7 +223,8 @@ pub fn plan(
             };
             if first_in_tier && let Some((n, b)) = used_lower {
                 why = format!(
-                    "Lower-risk options were used up first ({n} items, {}). {why}",
+                    "Lower-risk options were used up first ({}, {}). {why}",
+                    items_of(n as u64),
                     gb(b)
                 );
             }
@@ -256,9 +262,10 @@ pub fn plan(
         ));
         if above_ceiling_bytes > 0 {
             notes.push(format!(
-                "A further {} in {} items is available at a higher risk. They are not included; raising the ceiling is your choice.",
+                "A further {} in {} is available at a higher risk. {} not included; raising the ceiling is your choice.",
                 gb(above_ceiling_bytes),
-                above_ceiling_items
+                items_of(above_ceiling_items),
+                if above_ceiling_items == 1 { "It is" } else { "They are" }
             ));
         }
     }
@@ -306,6 +313,31 @@ mod tests {
 
     fn paths(p: &Plan) -> Vec<&str> {
         p.entries.iter().map(|e| e.path.as_str()).collect()
+    }
+
+    #[test]
+    fn a_single_item_is_not_called_items() {
+        // One safe item used up first, then a low-risk one; and one more above the ceiling.
+        let cands = [
+            c(r"C:\a", 10, Risk::Safe),
+            c(r"C:\b", 50, Risk::LowRisk),
+            c(r"C:\c", 70, Risk::MediumRisk),
+        ];
+        let p = plan(&cands, 40 * MB, Risk::LowRisk).unwrap();
+        assert!(
+            p.entries[1].why.contains("used up first (1 item, "),
+            "{}",
+            p.entries[1].why
+        );
+        let short = plan(&cands, 500 * MB, Risk::LowRisk).unwrap();
+        assert!(
+            short
+                .notes
+                .iter()
+                .any(|n| n.contains("in 1 item is available")),
+            "{:?}",
+            short.notes
+        );
     }
 
     #[test]

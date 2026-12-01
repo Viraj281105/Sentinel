@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatAge, formatBytes, formatDays, formatDelta, percent } from "./format";
+import { countOf, formatAge, formatBytes, formatDays, formatDelta, percent } from "./format";
 
 describe("formatAge", () => {
   it("uses plain relative wording", () => {
@@ -52,5 +52,16 @@ describe("formatDays", () => {
     expect(formatDays(7)).toBe("7 days");
     expect(formatDays(0)).toBe("0 days");
     expect(formatDays(1200)).toBe("1,200 days");
+  });
+});
+
+describe("countOf", () => {
+  it("picks the singular for exactly one", () => {
+    expect(countOf(1, "folder")).toBe("1 folder");
+    expect(countOf(0, "folder")).toBe("0 folders");
+    expect(countOf(2, "folder")).toBe("2 folders");
+    expect(countOf(1, "analysis", "analyses")).toBe("1 analysis");
+    expect(countOf(3, "analysis", "analyses")).toBe("3 analyses");
+    expect(countOf(1234, "file")).toBe(`${(1234).toLocaleString()} files`);
   });
 });

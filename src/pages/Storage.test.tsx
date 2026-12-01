@@ -311,3 +311,63 @@ describe("Storage analysis", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/cannot scan this location/);
   });
 });
+
+describe("Storage, one folder at a time", () => {
+  function backendFor(scan: SavedScan, listing: (node: number) => unknown) {
+    mockIPC(
+      (cmd, args) => {
+        if (cmd === "list_drives") return [drive];
+        if (cmd === "drive_trends") return [];
+        if (cmd === "scan_status") return { running: null, last: scan };
+        if (cmd === "growth_history") return { root: C, points: [], summary: null, categoryChanges: [], keptAnalyses: 10 };
+        if (cmd === "anomaly_report") throw { kind: "notFound", message: "Nothing to compare with." };
+        if (cmd === "scan_largest_files") return largest;
+        if (cmd === "scan_listing") return listing((args as { node: number }).node);
+        if (cmd === "watch_status") throw new Error("no watcher in this test");
+        throw new Error(`unexpected command ${cmd}`);
+      },
+      { shouldMockEvents: true },
+    );
+  }
+
+  it("keeps the trail when a folder cannot be opened, and can try it again", async () => {
+    let fail = true;
+    backendFor(saved, (node) => {
+      if (node === 1 && fail) throw { kind: "database", message: "That folder could not be loaded." };
+      return listings[node];
+    });
+    render(<Storage />);
+    await userEvent.click(await screen.findByRole("button", { name: /^Users/ }));
+    expect(await screen.findByText("That folder could not be loaded.")).toBeInTheDocument();
+    // Still where we were: the trail and the rows are there.
+    expect(screen.getByRole("navigation", { name: "Folder path" })).toBeInTheDocument();
+
+    fail = false;
+    await userEvent.click(screen.getByRole("button", { name: /^Users/ }));
+    expect(await screen.findByText("dev")).toBeInTheDocument();
+    expect(screen.queryByText("That folder could not be loaded.")).not.toBeInTheDocument();
+  });
+
+  it("speaks of one of each in the singular", async () => {
+    const root = listings[0] as DirListing;
+    backendFor(
+      { ...saved, stats: { ...saved.stats, files: 1, dirs: 1, accessDenied: 1, errors: 1, linksSkipped: 1 } },
+      () => ({ ...root, hiddenChildren: 1, children: [{ ...root.children[0], fileCount: 1 }] }),
+    );
+    render(<Storage />);
+    expect(await screen.findByText(/on disk in 1 file and 1 folder, analyzed/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/1 folder could not be read without administrator rights and is not counted/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("1 folder could not be read because of errors.")).toBeInTheDocument();
+    expect(screen.getByText(/1 link \(junction or symlink\) was not followed/)).toBeInTheDocument();
+    expect(await screen.findByText(/1 smaller folder \(3\.00 MB\) not listed individually/)).toBeInTheDocument();
+    expect(screen.getByTitle(/Users: .* in 1 file$/)).toBeInTheDocument();
+  });
+
+  it("counts one file and one folder in the singular while analyzing", async () => {
+    mockBackend({ running: { id: 1, root: C, progress: { dirs: 1, files: 1, bytes: GB, problems: 0 } }, last: null });
+    render(<Storage />);
+    expect(await screen.findByText(/counted in 1 file and 1 folder$/)).toBeInTheDocument();
+  });
+});

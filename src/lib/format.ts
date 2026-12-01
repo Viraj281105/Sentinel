@@ -28,6 +28,11 @@ export function formatDelta(bytes: number): string {
   return `${bytes > 0 ? "+" : "−"}${formatBytes(Math.abs(bytes))}`;
 }
 
+/** "1 folder", "2 folders", "3 analyses". */
+export function countOf(n: number, one: string, many = `${one}s`): string {
+  return `${n.toLocaleString()} ${n === 1 ? one : many}`;
+}
+
 /** "1 day", "7 days". */
 export function formatDays(n: number): string {
   return `${n.toLocaleString()} ${n === 1 ? "day" : "days"}`;
