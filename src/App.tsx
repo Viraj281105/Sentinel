@@ -13,10 +13,10 @@ import { Settings } from "./pages/Settings";
 import { Software } from "./pages/Software";
 import { Storage } from "./pages/Storage";
 
-function Page({ id }: { id: PageId }) {
+function Page({ id, onNavigate }: { id: PageId; onNavigate: (id: PageId) => void }) {
   switch (id) {
     case "overview":
-      return <Overview />;
+      return <Overview onNavigate={onNavigate} />;
     case "storage":
       return <Storage />;
     case "cleanup":
@@ -47,8 +47,11 @@ export default function App() {
   return (
     <div className="flex h-full">
       <Sidebar current={page} onSelect={setPage} />
-      <main className="flex-1 overflow-y-auto px-10 py-8">
-        <Page id={page} />
+      {/* Keyed by page: each page starts at the top and plays its entrance once. */}
+      <main key={page} className="min-w-0 flex-1 overflow-y-auto px-8 py-7">
+        <div className="page mx-auto max-w-6xl">
+          <Page id={page} onNavigate={setPage} />
+        </div>
       </main>
     </div>
   );

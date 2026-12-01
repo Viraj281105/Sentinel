@@ -178,6 +178,7 @@ pub fn run() {
             commands::safety::protected_locations,
             commands::storage::list_drives,
             commands::storage::drive_trends,
+            commands::storage::drive_history,
             commands::scan::start_scan,
             commands::scan::cancel_scan,
             commands::scan::scan_status,

@@ -10,6 +10,7 @@ import type { DirListing } from "../bindings/DirListing";
 import type { DependencyGraph } from "../bindings/DependencyGraph";
 import type { DockerOverview } from "../bindings/DockerOverview";
 import type { Drive } from "../bindings/Drive";
+import type { DriveHistory } from "../bindings/DriveHistory";
 import type { DriveTrend } from "../bindings/DriveTrend";
 import type { FolderHistory } from "../bindings/FolderHistory";
 import type { GrowthHistory } from "../bindings/GrowthHistory";
@@ -40,6 +41,7 @@ export const ipc = {
   protectedLocations: () => invoke<ProtectedLocation[]>("protected_locations"),
   listDrives: () => invoke<Drive[]>("list_drives"),
   driveTrends: () => invoke<DriveTrend[]>("drive_trends"),
+  driveHistory: () => invoke<DriveHistory[]>("drive_history"),
   startScan: (root: string) => invoke<number>("start_scan", { root }),
   anomalyReport: (scanId?: number, baselineId?: number) =>
     invoke<AnomalyReport>("anomaly_report", { scanId, baselineId }),

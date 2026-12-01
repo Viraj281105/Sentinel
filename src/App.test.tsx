@@ -50,6 +50,8 @@ function mockBackend(opts: { fail?: boolean; drivesError?: CommandError } = {}) 
     if (opts.fail) throw new Error("backend unavailable");
     if (cmd === "protected_locations") return locations;
     if (cmd === "app_info") return info;
+    if (cmd === "drive_history") return [];
+    if (cmd === "quarantine_contents") return { root: String.raw`C:\q`, operations: [], problems: [] };
     if (cmd === "scan_status") return { running: null, last: null };
     if (cmd === "drive_trends") return [{ root: "C:\\", sinceMs: Date.UTC(2026, 8, 1), freeChangeBytes: -2 * GB, samples: 5 }];
     if (cmd === "list_drives") {

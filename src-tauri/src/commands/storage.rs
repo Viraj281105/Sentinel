@@ -28,6 +28,28 @@ pub struct DriveTrend {
     pub samples: u32,
 }
 
+/// One saved reading of a drive's capacity.
+#[derive(Debug, Clone, Copy, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct DrivePoint {
+    #[ts(type = "number")]
+    pub taken_at_ms: i64,
+    #[ts(type = "number")]
+    pub free_bytes: u64,
+    #[ts(type = "number")]
+    pub total_bytes: u64,
+}
+
+/// A drive's saved readings, oldest first.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct DriveHistory {
+    pub root: String,
+    pub points: Vec<DrivePoint>,
+}
+
 /// List drives with capacity figures and record a capacity snapshot for each measured
 /// drive (at most hourly). Runs on a blocking worker so a slow volume never stalls the UI.
 #[tauri::command]
@@ -70,6 +92,34 @@ pub(crate) fn drive_trends(state: State<'_, AppState>) -> Result<Vec<DriveTrend>
         .filter_map(|d| Some((d.root.to_lowercase(), d.space?.free_bytes)))
         .collect();
     trends(&state.db, now_ms(), &current)
+}
+
+/// The saved capacity readings of each drive over the last 30 days, for drawing the free
+/// space trend. Read-only: it records nothing and does not touch the drives.
+#[tauri::command]
+pub(crate) fn drive_history(state: State<'_, AppState>) -> Result<Vec<DriveHistory>, CommandError> {
+    histories(&state.db, now_ms())
+}
+
+/// Drives with no reading in the window are left out.
+fn histories(db: &Db, now: i64) -> Result<Vec<DriveHistory>, CommandError> {
+    let store = db.lock();
+    let mut out = Vec::new();
+    for root in store.snapshot_roots()? {
+        let points: Vec<DrivePoint> = store
+            .drive_history(&root, now - TREND_WINDOW_MS)?
+            .into_iter()
+            .map(|s| DrivePoint {
+                taken_at_ms: s.taken_at_ms,
+                free_bytes: s.free_bytes,
+                total_bytes: s.total_bytes,
+            })
+            .collect();
+        if !points.is_empty() {
+            out.push(DriveHistory { root, points });
+        }
+    }
+    Ok(out)
 }
 
 /// Free-space change per drive over the window. `current` holds each drive's free space right
@@ -152,6 +202,33 @@ mod tests {
         // A drive with no current reading falls back to its newest snapshot.
         let none = trends(&db, hour, &HashMap::new()).unwrap_or_default();
         assert_eq!(none[0].free_change_bytes, -50);
+    }
+
+    #[test]
+    fn history_lists_the_readings_in_the_window_oldest_first() {
+        let db = Db::in_memory();
+        let hour = SNAPSHOT_INTERVAL_MS;
+        let now = TREND_WINDOW_MS + 3 * hour;
+        // One reading older than the window, two inside it, and a drive never measured.
+        record_snapshots(&db, &[drive("C:\\", 900)], 0);
+        let mut unmeasured = drive("E:\\", 0);
+        unmeasured.space = None;
+        record_snapshots(&db, &[unmeasured, drive("C:\\", 500)], now - 2 * hour);
+        record_snapshots(&db, &[drive("C:\\", 300)], now - hour);
+        record_snapshots(&db, &[drive("D:\\", 100)], 0);
+
+        let h = histories(&db, now).unwrap_or_default();
+        assert_eq!(h.len(), 1, "D: has nothing recent and E: was never measured");
+        assert_eq!(h[0].root, "C:\\");
+        let seen: Vec<_> = h[0]
+            .points
+            .iter()
+            .map(|p| (p.taken_at_ms, p.free_bytes, p.total_bytes))
+            .collect();
+        assert_eq!(
+            seen,
+            [(now - 2 * hour, 500, 1000), (now - hour, 300, 1000)]
+        );
     }
 
     #[test]

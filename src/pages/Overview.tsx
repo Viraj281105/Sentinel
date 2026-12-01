@@ -1,72 +1,317 @@
-import { AlertTriangle } from "lucide-react";
-import { ErrorNote, Loading, PageHeader, Panel } from "../components/ui";
-import { formatBytes, formatDate, formatDelta } from "../lib/format";
-import { ipc } from "../lib/ipc";
-import { useCommand } from "../lib/useCommand";
+import { Archive, HardDrive, ShieldCheck, Sparkles, TrendingUp } from "lucide-react";
+import { useState } from "react";
+import type { Drive } from "../bindings/Drive";
+import type { DriveHistory } from "../bindings/DriveHistory";
+import type { DriveTrend } from "../bindings/DriveTrend";
+import type { RecoveryPlan } from "../bindings/RecoveryPlan";
+import { Ring, TrendChart } from "../components/charts";
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorNote,
+  Loading,
+  Meter,
+  Note,
+  PageHeader,
+  Panel,
+  Select,
+  Stat,
+  Warning,
+} from "../components/ui";
+import { formatBytes, formatDate, formatDelta, percent } from "../lib/format";
+import { describeError, ipc } from "../lib/ipc";
+import type { PageId } from "../lib/nav";
+import { useCommand, type CommandState } from "../lib/useCommand";
 
-function StorageSummary() {
-  const drives = useCommand(ipc.listDrives);
-  const trends = useCommand(ipc.driveTrends);
-  if (drives.status === "loading") return <Loading />;
-  if (drives.status === "error") return <ErrorNote message={drives.message} />;
+const letter = (root: string) => root.replace(/\\$/, "");
 
-  const system = drives.data.find((d) => d.isSystem);
-  const low = drives.data.filter((d) => d.space?.lowSpace);
-  const measured = drives.data.filter((d) => d.space);
+function SystemDrive({ drives, trend, onNavigate }: { drives: Drive[]; trend?: DriveTrend; onNavigate: Navigate }) {
+  const system = drives.find((d) => d.isSystem);
+  const measured = drives.filter((d) => d.space);
   const totalFree = measured.reduce((sum, d) => sum + (d.space?.freeBytes ?? 0), 0);
-  const systemTrend = trends.status === "ok" ? trends.data.find((t) => t.root === system?.root) : undefined;
+  const space = system?.space;
+  const used = space ? percent(space.usedBytes, space.totalBytes) : 0;
   return (
-    <div className="space-y-3 text-sm">
-      {system?.space ? (
-        <p>
-          <span className="mr-1 text-3xl font-semibold tabular-nums">{formatBytes(system.space.freeBytes)}</span>
-          free on the Windows drive ({system.root.replace(/\\$/, "")}) of{" "}
-          {formatBytes(system.space.totalBytes)}.
-        </p>
+    <div className="space-y-4">
+      {system && space ? (
+        <div className="flex flex-wrap items-center gap-6">
+          <Ring
+            percent={used}
+            tone={space.lowSpace ? "warn" : "accent"}
+            label={`${letter(system.root)} used space`}
+            valueText={`${Math.round(used)}% used`}
+          >
+            <span className="text-4xl font-semibold tracking-[-0.03em] tabular-nums">{Math.round(used)}%</span>
+            <span className="text-xs text-ink-3">used</span>
+          </Ring>
+          <div className="min-w-48 flex-1 space-y-3">
+            <p className="text-sm text-ink-2">
+              <span className="mr-1.5 text-3xl font-semibold tracking-[-0.02em] text-ink tabular-nums">
+                {formatBytes(space.freeBytes)}
+              </span>
+              free on the Windows drive ({letter(system.root)}) of {formatBytes(space.totalBytes)}.
+            </p>
+            <dl>
+              <Stat label="Used" value={formatBytes(space.usedBytes)} />
+            </dl>
+            {trend && (
+              <p className="text-sm text-ink-2">
+                Free space on this drive changed by{" "}
+                <span className="font-semibold text-ink tabular-nums">{formatDelta(trend.freeChangeBytes)}</span> since{" "}
+                {formatDate(trend.sinceMs)}.
+              </p>
+            )}
+          </div>
+        </div>
       ) : (
-        <p className="text-slate-500">The Windows drive could not be measured.</p>
+        <EmptyState icon={HardDrive}>The Windows drive could not be measured.</EmptyState>
       )}
-      {systemTrend && (
-        <p>
-          Free space on this drive changed by{" "}
-          <span className="font-semibold tabular-nums">{formatDelta(systemTrend.freeChangeBytes)}</span> since{" "}
-          {formatDate(systemTrend.sinceMs)}.
-        </p>
-      )}
-      <p className="text-slate-500 dark:text-slate-400">
-        {formatBytes(totalFree)} free across {measured.length} measured{" "}
-        {measured.length === 1 ? "drive" : "drives"}.
-      </p>
-      {low.map((d) => (
-        <p key={d.root} className="flex items-center gap-2 text-amber-700 dark:text-amber-300">
-          <AlertTriangle className="size-4 shrink-0" aria-hidden />
-          {d.root.replace(/\\$/, "")} is low on space ({formatBytes(d.space?.freeBytes ?? 0)} free).
-        </p>
-      ))}
-      <p className="text-slate-500 dark:text-slate-400">
-        Use Analyze on the Storage page to see which folders and files use this space.
-      </p>
+      {drives
+        .filter((d) => d.space?.lowSpace)
+        .map((d) => (
+          <Warning key={d.root}>
+            {letter(d.root)} is low on space ({formatBytes(d.space?.freeBytes ?? 0)} free).
+          </Warning>
+        ))}
+      <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
+        <Note className="min-w-52 flex-1">
+          {formatBytes(totalFree)} free across {measured.length} measured {measured.length === 1 ? "drive" : "drives"}.
+        </Note>
+        <Button icon={HardDrive} onClick={() => onNavigate("storage")}>
+          Analyze a drive
+        </Button>
+      </div>
     </div>
   );
 }
 
-export function Overview() {
+type Navigate = (page: PageId) => void;
+
+/**
+ * What the cleanup types would offer right now, at safe risk only. Measured on request:
+ * it reads folders on disk, so it does not run by itself.
+ */
+function Reclaimable({ onNavigate }: { onNavigate: Navigate }) {
+  const [state, setState] = useState<
+    { s: "idle" } | { s: "busy" } | { s: "done"; r: RecoveryPlan } | { s: "error"; message: string }
+  >({ s: "idle" });
+  const quarantine = useCommand(ipc.quarantineContents);
+
+  async function measure() {
+    setState({ s: "busy" });
+    try {
+      // A target no plan can reach, so `availableBytes` is everything eligible. Planning is read-only.
+      setState({ s: "done", r: await ipc.planRecovery(Number.MAX_SAFE_INTEGER, "safe") });
+    } catch (e) {
+      setState({ s: "error", message: describeError(e) });
+    }
+  }
+
+  const held =
+    quarantine.status === "ok"
+      ? quarantine.data.operations
+          .flatMap((o) => o.entries)
+          .filter((e) => e.status.state === "quarantined")
+          .reduce((s, e) => s + e.bytes, 0)
+      : 0;
+  const safe = state.s === "done" ? state.r.considered.filter((c) => c.risk === "safe") : [];
+
+  return (
+    <div className="flex h-full flex-col gap-4">
+      <div>
+        {state.s === "done" ? (
+          <div className="animate-pop">
+            <p className="text-5xl font-semibold tracking-[-0.03em] text-accent tabular-nums [text-shadow:0_0_32px_var(--s-accent-glow)]">
+              {formatBytes(state.r.plan.availableBytes)}
+            </p>
+            <Note className="mt-1">could be moved to quarantine now, counting safe items only.</Note>
+          </div>
+        ) : (
+          <>
+            <p className="text-2xl font-semibold tracking-[-0.02em] text-ink-2">Not measured yet</p>
+            <Note className="mt-1">
+              Sentinel can look through its cleanup types and add up what is safe to remove. It only reads; nothing is
+              moved or deleted.
+            </Note>
+          </>
+        )}
+      </div>
+      {state.s === "busy" && <Loading label="Looking through the cleanup folders…" />}
+      {state.s === "error" && <ErrorNote message={state.message} />}
+      {state.s === "done" && (
+        <div className="space-y-2">
+          <ul className="stagger space-y-2">
+            {safe
+              .filter((c) => c.eligibleBytes > 0)
+              .sort((a, b) => b.eligibleBytes - a.eligibleBytes)
+              .slice(0, 5)
+              .map((c) => (
+                <li key={c.source} className="text-sm">
+                  <span className="mb-1 flex gap-3">
+                    <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                    <span className="tabular-nums">{formatBytes(c.eligibleBytes)}</span>
+                  </span>
+                  <Meter
+                    percent={percent(c.eligibleBytes, state.r.plan.availableBytes)}
+                    className="!h-1.5"
+                  />
+                </li>
+              ))}
+          </ul>
+          {safe.map(
+            (c) =>
+              c.note && (
+                <Note key={c.source} fine>
+                  {c.name}: {c.note}
+                </Note>
+              ),
+          )}
+        </div>
+      )}
+      {quarantine.status === "ok" && held > 0 && (
+        <p className="flex items-start gap-2 text-sm text-ink-2">
+          <Archive className="mt-0.5 size-4 shrink-0 text-ink-3" aria-hidden />
+          <span>
+            {formatBytes(held)} is held in quarantine. It still takes up disk space until it is deleted, 14 days after it
+            was moved.
+          </span>
+        </p>
+      )}
+      {quarantine.status === "error" && <ErrorNote message={quarantine.message} />}
+      <div className="mt-auto flex flex-wrap gap-2">
+        {state.s !== "done" && (
+          <Button variant="primary" icon={Sparkles} busy={state.s === "busy"} disabled={state.s === "busy"} onClick={() => void measure()}>
+            Check what could be freed
+          </Button>
+        )}
+        <Button variant={state.s === "done" ? "primary" : "secondary"} onClick={() => onNavigate("cleanup")}>
+          Open Cleanup
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Free space over the last 30 days, one drive at a time. */
+function FreeSpaceTrend({ drives, history }: { drives: Drive[]; history: CommandState<DriveHistory[]> }) {
+  // The current reading is the last point, so the line ends where the figures above stand.
+  const [now] = useState(() => Date.now());
+  const measured = drives.filter((d) => d.space);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const drive = measured.find((d) => d.root === chosen) ?? measured.find((d) => d.isSystem) ?? measured[0];
+
+  return (
+    <Panel
+      title="Free space, last 30 days"
+      icon={TrendingUp}
+      actions={
+        measured.length > 1 &&
+        drive && (
+          <Select aria-label="Drive shown in the trend" value={drive.root} onChange={(e) => setChosen(e.target.value)}>
+            {measured.map((d) => (
+              <option key={d.root} value={d.root}>
+                {letter(d.root)}
+              </option>
+            ))}
+          </Select>
+        )
+      }
+    >
+      {history.status === "loading" && <Loading />}
+      {history.status === "error" && <ErrorNote message={history.message} />}
+      {history.status === "ok" &&
+        (() => {
+          const saved = history.data.find((h) => h.root.toLowerCase() === drive?.root.toLowerCase())?.points ?? [];
+          if (!drive?.space || saved.length === 0) {
+            return (
+              <EmptyState icon={TrendingUp}>
+                A trend appears once Sentinel has recorded this drive. It records capacity at most once an hour while it
+                is open.
+              </EmptyState>
+            );
+          }
+          const points = [
+            ...saved.filter((p) => p.takenAtMs < now).map((p) => ({ x: p.takenAtMs, y: p.freeBytes })),
+            { x: now, y: drive.space.freeBytes },
+          ];
+          return <TrendChart key={drive.root} points={points} label={`Free space on ${letter(drive.root)}`} />;
+        })()}
+    </Panel>
+  );
+}
+
+export function Overview({ onNavigate }: { onNavigate: Navigate }) {
+  const drives = useCommand(ipc.listDrives);
+  const trends = useCommand(ipc.driveTrends);
+  const history = useCommand(ipc.driveHistory);
   const locations = useCommand(ipc.protectedLocations);
+  const system = drives.status === "ok" ? drives.data.find((d) => d.isSystem) : undefined;
+  const trend = trends.status === "ok" ? trends.data.find((t) => t.root === system?.root) : undefined;
+  const others = drives.status === "ok" ? drives.data.filter((d) => !d.isSystem && d.space) : [];
+
   return (
     <>
       <PageHeader title="Overview" subtitle="What Sentinel knows about this machine so far." />
-      <div className="grid gap-4 md:grid-cols-2">
-        <Panel title="Storage">
-          <StorageSummary />
+      <div className="stagger grid gap-4 lg:grid-cols-[1.35fr_1fr]">
+        <Panel title="Storage" icon={HardDrive}>
+          {drives.status === "loading" && <Loading />}
+          {drives.status === "error" && <ErrorNote message={drives.message} />}
+          {drives.status === "ok" && <SystemDrive drives={drives.data} trend={trend} onNavigate={onNavigate} />}
         </Panel>
-        <Panel title="Safety policy">
+        <Card as="section" className="relative flex flex-col overflow-hidden p-5">
+          <span
+            className="pointer-events-none absolute -top-24 -right-16 size-64 rounded-full opacity-60"
+            style={{ background: "radial-gradient(closest-side, var(--s-glow-a), transparent)" }}
+            aria-hidden
+          />
+          <h2 className="mb-3 flex items-center gap-3 text-sm font-semibold">
+            <Sparkles className="size-4 text-accent" aria-hidden />
+            Reclaimable space
+          </h2>
+          <div className="relative flex-1">
+            <Reclaimable onNavigate={onNavigate} />
+          </div>
+        </Card>
+      </div>
+      <div className="mt-4">
+        {drives.status === "ok" && <FreeSpaceTrend drives={drives.data} history={history} />}
+      </div>
+      <div className="stagger mt-4 grid gap-4 md:grid-cols-2">
+        {others.length > 0 && (
+          <Panel title="Other drives">
+            <ul className="space-y-3">
+              {others.map((d) => {
+                const space = d.space;
+                if (!space) return null;
+                const used = percent(space.usedBytes, space.totalBytes);
+                return (
+                  <li key={d.root} className="text-sm">
+                    <span className="mb-1.5 flex items-center gap-2">
+                      <span className="min-w-0 flex-1 truncate font-medium">
+                        {letter(d.root)} {d.label}
+                      </span>
+                      {space.lowSpace && <Badge tone="warn">Low space</Badge>}
+                      <span className="text-ink-2 tabular-nums">
+                        {formatBytes(space.freeBytes)} free · {Math.round(used)}% used
+                      </span>
+                    </span>
+                    <Meter percent={used} tone={space.lowSpace ? "warn" : "accent"} />
+                  </li>
+                );
+              })}
+            </ul>
+          </Panel>
+        )}
+        <Panel title="Safety policy" icon={ShieldCheck}>
           {locations.status === "loading" && <Loading />}
           {locations.status === "error" && <ErrorNote message={locations.message} />}
           {locations.status === "ok" && (
-            <p className="text-sm">
-              <span className="mr-1 text-3xl font-semibold tabular-nums">{locations.data.length}</span>
-              protected locations are active, in addition to built-in rules for Git data, SSH keys,
-              environment files and credential stores.
+            <p className="text-sm text-ink-2">
+              <span className="mr-1.5 text-3xl font-semibold text-ink tabular-nums">{locations.data.length}</span>
+              protected locations are active, in addition to built-in rules for Git data, SSH keys, environment files and
+              credential stores.
             </p>
           )}
         </Panel>

@@ -12,11 +12,18 @@ export default defineConfig({
     strictPort: true,
     watch: { ignored: ["**/src-tauri/**", "**/target/**", "**/.claude/**"] },
   },
-  build: { target: "es2022" },
+  build: {
+    target: "es2022",
+    // The CSP (default-src 'self') refuses data: fonts, so font files are never inlined,
+    // however small a subset is.
+    assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined),
+  },
   test: {
     environment: "jsdom",
     // .claude holds other checkouts of this repository (git worktrees).
     exclude: [...configDefaults.exclude, ".claude/**"],
     setupFiles: ["./src/test/setup.ts"],
+    // styles.test.ts reads the stylesheet as text; without this Vitest hands it an empty one.
+    css: { include: [/index\.css/] },
   },
 });

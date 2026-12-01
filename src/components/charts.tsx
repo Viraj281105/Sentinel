@@ -1,0 +1,219 @@
+// The two large charts. Both draw only what they are given: no smoothing, no invented
+// points, and nothing at all when there is not enough to show.
+import { useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { cx } from "../lib/cx";
+import { formatBytes, formatDate, formatDateTime } from "../lib/format";
+
+const R = 52;
+
+/** A share of a whole as a ring, with the figure in the middle (`children`). */
+export function Ring({
+  percent,
+  tone = "accent",
+  label,
+  valueText,
+  children,
+}: {
+  percent: number;
+  tone?: "accent" | "warn";
+  label: string;
+  valueText: string;
+  children: ReactNode;
+}) {
+  const share = Math.min(Math.max(percent, 0), 100);
+  return (
+    <div
+      role="meter"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(share)}
+      aria-valuetext={valueText}
+      className="relative size-44 shrink-0"
+    >
+      <svg viewBox="0 0 128 128" className="size-full -rotate-90" aria-hidden>
+        <circle cx="64" cy="64" r={R} fill="none" strokeWidth="11" className="stroke-track" />
+        {share > 0 && (
+          <circle
+            data-arc
+            cx="64"
+            cy="64"
+            r={R}
+            fill="none"
+            strokeWidth="11"
+            strokeLinecap="round"
+            pathLength={100}
+            strokeDasharray={`${share} 100`}
+            className={cx(
+              "animate-draw transition-[stroke-dasharray] duration-700",
+              tone === "warn" ? "stroke-warn" : "stroke-accent",
+            )}
+            style={{
+              filter: `drop-shadow(0 0 6px ${tone === "warn" ? "var(--s-warn-soft)" : "var(--s-accent-glow)"})`,
+            }}
+          />
+        )}
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">{children}</div>
+    </div>
+  );
+}
+
+export interface TrendPoint {
+  /** Milliseconds. */
+  x: number;
+  /** Bytes. */
+  y: number;
+}
+
+const W = 600;
+const H = 160;
+const PAD = 6;
+
+/**
+ * Sizes over time, spaced by when they were read. The scale runs from the smallest to the
+ * largest reading, not from zero, so the line has no filled area under it and both ends of
+ * the scale are printed. Hovering, or the arrow keys, read out one point at a time.
+ */
+export function TrendChart({ points, label }: { points: TrendPoint[]; label: string }) {
+  const [active, setActive] = useState<number | null>(null);
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (points.length < 2 || !first || !last) return null;
+
+  const ys = points.map((p) => p.y);
+  const [y0, y1] = [Math.min(...ys), Math.max(...ys)];
+  const [x0, x1] = [first.x, last.x];
+  const px = (x: number) => (x1 === x0 ? W / 2 : PAD + ((x - x0) / (x1 - x0)) * (W - 2 * PAD));
+  const py = (y: number) => (y1 === y0 ? H / 2 : H - PAD - ((y - y0) / (y1 - y0)) * (H - 2 * PAD));
+  const line = points.map((p) => `${px(p.x).toFixed(1)},${py(p.y).toFixed(1)}`).join(" ");
+  const shown = active === null ? null : (points[active] ?? null);
+  // Position in percent, so the dot and read-out need no measuring and never distort.
+  const left = (p: TrendPoint) => `${(px(p.x) / W) * 100}%`;
+  const top = (p: TrendPoint) => `${(py(p.y) / H) * 100}%`;
+
+  function onPointerMove(e: PointerEvent<HTMLDivElement>) {
+    const box = e.currentTarget.getBoundingClientRect();
+    if (box.width === 0) return;
+    const at = ((e.clientX - box.left) / box.width) * W;
+    let nearest = 0;
+    points.forEach((p, i) => {
+      const best = points[nearest];
+      if (best && Math.abs(px(p.x) - at) < Math.abs(px(best.x) - at)) nearest = i;
+    });
+    setActive(nearest);
+  }
+  function onKeyDown(e: KeyboardEvent) {
+    const end = points.length - 1;
+    const from = active ?? end;
+    const next =
+      e.key === "ArrowLeft"
+        ? Math.max(from - 1, 0)
+        : e.key === "ArrowRight"
+          ? Math.min(from + 1, end)
+          : e.key === "Home"
+            ? 0
+            : e.key === "End"
+              ? end
+              : null;
+    if (next === null) return;
+    e.preventDefault();
+    setActive(next);
+  }
+
+  return (
+    <figure>
+      <div className="flex gap-3">
+        <div className="flex w-20 shrink-0 flex-col justify-between py-0.5 text-right text-xs text-ink-3 tabular-nums">
+          {y0 === y1 ? (
+            <span data-testid="scale-top" className="my-auto">
+              {formatBytes(y1)}
+            </span>
+          ) : (
+            <>
+              <span data-testid="scale-top">{formatBytes(y1)}</span>
+              <span data-testid="scale-bottom">{formatBytes(y0)}</span>
+            </>
+          )}
+        </div>
+        <div
+          className="relative h-40 min-w-0 flex-1 rounded-control"
+          tabIndex={0}
+          role="img"
+          aria-label={`${label}, ${points.length} readings from ${formatDate(x0)} to ${formatDate(x1)}. Use the arrow keys to read them.`}
+          onPointerMove={onPointerMove}
+          onPointerLeave={() => setActive(null)}
+          onFocus={() => setActive(points.length - 1)}
+          onBlur={() => setActive(null)}
+          onKeyDown={onKeyDown}
+        >
+          <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="size-full overflow-visible" aria-hidden>
+            {[PAD, H / 2, H - PAD].map((y) => (
+              <line key={y} x1="0" x2={W} y1={y} y2={y} className="stroke-line" vectorEffect="non-scaling-stroke" />
+            ))}
+            <polyline
+              points={line}
+              fill="none"
+              strokeWidth="2.25"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              vectorEffect="non-scaling-stroke"
+              className="animate-fade stroke-accent [animation-duration:800ms]"
+              style={{ filter: "drop-shadow(0 0 5px var(--s-accent-glow))" }}
+            />
+          </svg>
+          <span
+            className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent ring-4 ring-accent-soft"
+            style={{ left: left(last), top: top(last) }}
+            aria-hidden
+          />
+          {shown && (
+            <>
+              <span className="absolute inset-y-0 w-px bg-line-strong" style={{ left: left(shown) }} aria-hidden />
+              <span
+                className="absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-accent bg-canvas"
+                style={{ left: left(shown), top: top(shown) }}
+                aria-hidden
+              />
+            </>
+          )}
+        </div>
+      </div>
+      <div className="mt-1 ml-[5.75rem] flex justify-between text-xs text-ink-3">
+        <span>{formatDate(x0)}</span>
+        <span>{formatDate(x1)}</span>
+      </div>
+      <p role="status" className="mt-2 min-h-5 text-sm tabular-nums">
+        {shown && (
+          <>
+            <strong>{formatBytes(shown.y)}</strong> <span className="text-ink-2">on {formatDateTime(shown.x)}</span>
+          </>
+        )}
+      </p>
+      <figcaption className="text-xs text-ink-3">
+        The scale does not start at zero. Readings are taken only while Sentinel is running; the line joins them.
+      </figcaption>
+      <details className="mt-2 text-sm">
+        <summary className="cursor-pointer text-xs text-ink-2 hover:text-ink">Show the readings</summary>
+        <div className="mt-2 max-h-48 overflow-y-auto rounded-control border border-line">
+          <table className="w-full text-xs tabular-nums">
+            <thead className="sticky top-0 bg-raised text-ink-3">
+              <tr>
+                <th className="px-3 py-1.5 text-left font-medium">When</th>
+                <th className="px-3 py-1.5 text-right font-medium">Size</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...points].reverse().map((p) => (
+                <tr key={p.x} className="border-t border-line">
+                  <td className="px-3 py-1">{formatDateTime(p.x)}</td>
+                  <td className="px-3 py-1 text-right">{formatBytes(p.y)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </figure>
+  );
+}
