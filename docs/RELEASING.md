@@ -53,20 +53,83 @@ SQLite 3.54.1, npm lockfile refresh), as 0.1.0 and, through `--config '{"version
 | Low-space notification | Posted under the app identifier `dev.sentinel.app` with the same crate and call the app uses: shown by Windows as **Sentinel** with its icon. This depends on the installer's Start Menu shortcut, which carries that AppUserModelID, so a copy run without installing will not show it. The decision of when to post it is unit-tested; a real drive under 10% free was not available |
 | Background mode on the installed build | Closing the window hides it and the process stays; starting Sentinel again from the Start Menu shows the hidden window, still one process |
 
-### Upgrades: what the installer does to settings and data
+### Upgrades
 
-These come from Tauri's NSIS template and apply to every interactive upgrade until the template
-is customised:
+Sentinel customises Tauri's NSIS installer so that upgrading keeps the person's data and settings.
+The 2026-11-30 pass above ran the stock template, which is why it shows an "Already Installed" page.
 
-- **The default *Uninstall before installing* shows the old uninstaller's full page, including
-  "Delete the application data".** Leave it unticked. Ticking it deletes `%LOCALAPPDATA%\dev.sentinel.app`
-  (database, history, saved analysis, logs); the quarantine is kept. Release notes for an upgrade
-  must say so.
-- **"Start Sentinel when I sign in" is turned off by that uninstall** (the uninstaller removes the
-  Run value unless it was started with `/UPDATE`, which the interactive path does not pass).
-  Settings then shows it as off, because the registry is the source of truth; turn it on again.
-- *Do not uninstall* keeps the startup entry, but if the new install goes to a different folder the
-  entry still names the old program, and the old files stay behind.
+| Upgrading | What setup does |
+|---|---|
+| Screens | Welcome, install folder (filled in with the current one), install, finish. There is no "Already Installed" page, so the old uninstaller and its "Delete the application data" option never appear |
+| Same folder | Installs over the old program. Data and the quarantine are not touched, and sign-in start stays as it was |
+| Different folder | Before copying, runs the old uninstaller silently with `/UPDATE` (keeps data, shortcuts and the sign-in entry), then removes the old `uninstall.exe`, and the old folder only if it is empty. It runs only the uninstaller that Windows currently lists for Sentinel |
+| Sentinel running from the old folder | Interactive setup asks before closing it; silent setup closes it |
+| The old program cannot be removed | Setup says which file is left and installs the new version anyway |
+| "Start Sentinel when I sign in" | If the entry exists, it is rewritten to the program just installed. It is never created |
+| Shortcuts | Start Menu and desktop shortcuts that named the old program are pointed at the new one. Taskbar pins are not |
+
+If copying the new files fails after an old install in another folder was removed (a full disk, for
+example), neither version is installed; run setup again. Data is not affected.
+
+**Still Tauri's behaviour, outside upgrades.** Installing an *older* version over a newer one shows
+the "Already Installed" page, and its default *Uninstall before installing* opens the uninstaller
+with "Delete the application data" and removes the sign-in entry. Re-running the same version and
+choosing to uninstall does what any uninstall does.
+
+#### How the customisation is built
+
+- `src-tauri/windows/installer.nsi` is Tauri's template from `@tauri-apps/cli` 2.12.0 with a header
+  comment and one change, marked `Sentinel:`: the upgrade branch of the reinstall page aborts, which
+  skips the page. The commit "vendor Tauri's NSIS template unchanged" holds the original, so
+  `git diff <that commit> -- src-tauri/windows/installer.nsi` is the whole change.
+- `src-tauri/windows/installer-hooks.nsh` (Tauri's `installerHooks`) does everything else. It uses
+  the template's macros `CheckIfAppIsRunning`, `IsShortcutTarget` and `SetLnkAppUserModelId`.
+- **Updating the Tauri CLI** fails `src/installer.test.ts` until the template is updated too: take
+  `crates/tauri-bundler/src/bundle/windows/nsis/installer.nsi` for the new CLI version from Tauri's
+  repository (the installed CLI binary embeds the same text), re-apply the header and the marked
+  change, and run the checks below. If the template gains files to install (resources, sidecars),
+  the different-folder case needs no change, because the old uninstaller removes its own files.
+
+#### Checking an upgrade
+
+Build both versions under a test name, so they share no registry entry, shortcut or data folder with
+a real Sentinel. `old.json` turns the customisation off, giving the 0.1.0 installer as first built:
+
+```
+old.json  {"productName":"SentinelUpgradeTest","identifier":"dev.sentinel.upgradetest","version":"0.1.0",
+           "bundle":{"windows":{"nsis":{"template":null,"installerHooks":null}}}}
+new.json  {"productName":"SentinelUpgradeTest","identifier":"dev.sentinel.upgradetest","version":"0.1.1"}
+npx tauri build --ci --config old.json      # copy the installer aside, then
+npx tauri build --ci --config new.json
+```
+
+Then run `scripts/check-installer-upgrade.ps1 -Old <old setup> -New <new setup> -Work <empty folder>`
+**from an unpackaged process** (see below). It installs silently, opens no window unless
+`-IncludeRunningApp` is passed, removes what it installed, and checks that a real install did not
+change. Back up `%LOCALAPPDATA%\dev.sentinel.app` first anyway.
+
+Silent installs never show the setup pages, so also upgrade once interactively: no "Already
+Installed" page, no "Delete the application data" box.
+
+The test name does not isolate the running app: Sentinel's single-instance name and the name of
+the sign-in entry it writes are fixed in the code, so close the real Sentinel before starting a test
+build, and do not use the test build's startup setting.
+
+#### Verified (2026-12-01)
+
+| Check | Result |
+|---|---|
+| Silent upgrade 0.1.0 → 0.1.1, same folder | 0.1.1 installed, one uninstall entry, database file unchanged, sign-in entry kept |
+| Silent upgrade into a different folder | Old program, uninstaller and folder removed; one uninstall entry naming the new folder; database and logs unchanged; sign-in entry and both shortcuts start the new program (also with `/NS`) |
+| Old folder holding another file (standing for the quarantine) | Program files removed, the other file and its folder kept |
+| Folder remembered but no longer registered, holding a stand-in `uninstall.exe` | Left untouched |
+| Uninstall after upgrade | Entry and sign-in entry removed, database kept |
+| The same script against an uncustomised 0.1.1 installer | The five checks that depend on the new steps fail, as expected |
+
+The database was a stand-in file in the test data folder: the check is that setup leaves it alone.
+
+Not verified yet: the interactive screens, closing a Sentinel that is running from the old folder,
+and the message shown when the old program cannot be removed.
 
 ### Testing from inside a packaged app
 

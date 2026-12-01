@@ -39,7 +39,9 @@
       "nsis": {
         "installMode": "currentUser",
         "displayLanguageSelector": false,
-        "languages": ["English"]
+        "languages": ["English"],
+        "template": "windows/installer.nsi",
+        "installerHooks": "windows/installer-hooks.nsh"
       }
     }
   }
