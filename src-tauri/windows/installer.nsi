@@ -1,3 +1,7 @@
+; Sentinel's copy of Tauri's NSIS installer template. Based on tauri-cli v2.12.0 (the template
+; embedded in the @tauri-apps/cli package), Copyright Tauri Programme within The Commons
+; Conservancy, Apache-2.0 OR MIT. One change, marked "Sentinel:" below. Read
+; docs/RELEASING.md, "Upgrades", before editing this file or updating the CLI.
 Unicode true
 ManifestDPIAware true
 ; Add in `dpiAwareness` `PerMonitorV2` to manifest for Windows 10 1607+ (note this should not affect lower versions since they should be able to ignore this and pick up `dpiAware` `true` set by `ManifestDPIAware true`)
@@ -241,6 +245,10 @@ Function PageReinstall
     !insertmacro MUI_HEADER_TEXT "$(alreadyInstalled)" "$(chooseMaintenanceOption)"
   ; Upgrading
   ${ElseIf} $R0 = 1
+    ; Sentinel: no page on upgrade. Its default ran the old uninstaller interactively, which
+    ; offers to delete the app data and removes the sign-in entry. The new version installs
+    ; over the old one; installer-hooks.nsh removes a previous install in another folder.
+    ${IfThen} $WixMode <> 1 ${|} Abort ${|}
     StrCpy $R1 "$(olderOrUnknownVersionInstalled)"
     StrCpy $R2 "$(uninstallBeforeInstalling)"
     StrCpy $R3 "$(dontUninstall)"
