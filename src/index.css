@@ -1,6 +1,6 @@
 /*
  * Sentinel's design system: tokens, themes, base styles and motion. See
- * docs/adr/0002-dark-glass-interface.md.
+ * docs/adr/0003-dark-glass-interface.md.
  *
  * Colours are `--s-*` variables switched by attributes on <html> (set by theme-boot.js and
  * lib/appearance.ts) and exposed to Tailwind through `@theme inline`, so components say

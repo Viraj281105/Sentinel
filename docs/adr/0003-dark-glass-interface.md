@@ -1,4 +1,4 @@
-# ADR 0002: The "Dark glass" interface
+# ADR 0003: The "Dark glass" interface
 
 Status: accepted, 2026-12-01. The maintainer chose the direction ("Dark glass") from a
 mock-up; the decisions below are how it was built.

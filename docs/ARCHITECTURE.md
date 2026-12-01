@@ -472,7 +472,7 @@ the exact preview checks per item, and `sentinel-safety` gained
 React 19 + TypeScript (strict) + Vite + Tailwind 4, `lucide-react` icons, bundled Geist fonts.
 No component or animation library: colour, type, radius, elevation and motion tokens are in
 `src/index.css`, shared primitives in `src/components/ui.tsx`, the two large charts in
-`src/components/charts.tsx` (docs/adr/0002-dark-glass-interface.md). Themes (dark glass,
+`src/components/charts.tsx` (docs/adr/0003-dark-glass-interface.md). Themes (dark glass,
 light, follow Windows) are kept in `localStorage` and applied before the first paint by
 `public/theme-boot.js`. Pages without a backend render `NotImplemented` with their roadmap
 phase and no data. Tests use Vitest + Testing Library with `@tauri-apps/api/mocks` at the IPC
