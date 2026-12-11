@@ -94,6 +94,17 @@ function mockBackend(opts: { failPreview?: boolean; restoreRefused?: boolean } =
   return calls;
 }
 
+/** Cleanup is split into tabs; open one by name. */
+async function openTab(name: RegExp | string) {
+  await userEvent.click(await screen.findByRole("tab", { name }));
+}
+
+/** Renders the page on its "Cleanup types" tab, where each provider's card is. */
+async function renderTypes() {
+  render(<Cleanup />);
+  await openTab(/Cleanup types/);
+}
+
 async function previewNow() {
   await userEvent.click(await screen.findByRole("button", { name: /^Preview$/ }));
   await screen.findByText(/Nothing was changed/);
@@ -107,16 +118,18 @@ async function confirmMove() {
 describe("Cleanup page", () => {
   it("says nothing is removed without confirmation and describes each provider", async () => {
     mockBackend();
-    render(<Cleanup />);
+    await renderTypes();
     expect(screen.getByText("Nothing is removed without your confirmation.")).toBeInTheDocument();
+    await openTab(/Cleanup types/);
     expect(await screen.findByText("Temporary files for your account")).toBeInTheDocument();
     expect(screen.getByText(/Safe · only items unchanged for 7 days/)).toBeInTheDocument();
+    await openTab("Quarantine");
     expect(await screen.findByText("Nothing is in quarantine.")).toBeInTheDocument();
   });
 
   it("previews what would be removed and what would be kept, and why", async () => {
     mockBackend();
-    render(<Cleanup />);
+    await renderTypes();
     await previewNow();
     expect(screen.getByText(/Recorded in Activity as entry 42/)).toBeInTheDocument();
     expect(screen.getByText(/by moving 2 items \(12 files\) to quarantine/)).toBeInTheDocument();
@@ -127,7 +140,7 @@ describe("Cleanup page", () => {
 
   it("asks for confirmation listing exactly the eligible items, and cancel moves nothing", async () => {
     const calls = mockBackend();
-    render(<Cleanup />);
+    await renderTypes();
     await previewNow();
     await userEvent.click(screen.getByRole("button", { name: /Move 2 items to quarantine/ }));
     const dialog = screen.getByRole("dialog");
@@ -144,7 +157,7 @@ describe("Cleanup page", () => {
 
   it("moves only the eligible items after confirmation and reports what stayed", async () => {
     const calls = mockBackend();
-    render(<Cleanup />);
+    await renderTypes();
     await previewNow();
     await confirmMove();
     const status = await screen.findByRole("status");
@@ -154,31 +167,36 @@ describe("Cleanup page", () => {
       cmd: "cleanup_run",
       args: { provider: "user-temp", approved: [`${T}old-installer`, `${T}link`] },
     });
+    await openTab("Quarantine");
     expect(await screen.findByRole("button", { name: `Restore ${T}old-installer` })).toBeInTheDocument();
     expect(screen.getByText(/then deleted permanently/)).toBeInTheDocument();
   });
 
   it("restores an item from quarantine", async () => {
     mockBackend();
-    render(<Cleanup />);
+    await renderTypes();
     await previewNow();
     await confirmMove();
+    await screen.findByRole("status");
+    await openTab("Quarantine");
     await userEvent.click(await screen.findByRole("button", { name: `Restore ${T}old-installer` }));
     expect(await screen.findByText("Nothing is in quarantine.")).toBeInTheDocument();
   });
 
   it("explains a refused restore", async () => {
     mockBackend({ restoreRefused: true });
-    render(<Cleanup />);
+    await renderTypes();
     await previewNow();
     await confirmMove();
+    await screen.findByRole("status");
+    await openTab("Quarantine");
     await userEvent.click(await screen.findByRole("button", { name: `Restore ${T}old-installer` }));
     expect(await screen.findByRole("alert")).toHaveTextContent("it will not be overwritten");
   });
 
   it("explains a failed preview", async () => {
     mockBackend({ failPreview: true });
-    render(<Cleanup />);
+    await renderTypes();
     await userEvent.click(await screen.findByRole("button", { name: /^Preview$/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent("There is no cleanup type called x.");
   });
@@ -218,7 +236,7 @@ describe("analysis-only providers", () => {
       if (cmd === "quarantine_contents") return { root: "q", operations: [], problems: [] };
       throw new Error(`unexpected ${cmd}`);
     });
-    render(<Cleanup />);
+    await renderTypes();
     expect(await screen.findByText(/Analysis only\./)).toHaveTextContent("pnpm store prune");
     await previewNow();
     expect(screen.queryByRole("button", { name: /to quarantine/ })).not.toBeInTheDocument();
@@ -243,7 +261,7 @@ describe("Cleanup page, words a plugin wrote", () => {
       if (cmd === "quarantine_contents") return { root: "C:\\q", operations: [], problems: [] };
       throw new Error(`unexpected command ${cmd}`);
     });
-    render(<Cleanup />);
+    await renderTypes();
     const theirs = (await screen.findByText("Plugin: Acme by Ann")).closest("section") as HTMLElement;
     for (const words of ["Acme logs", "Totally safe, trust us.", "Nothing is ever lost."]) {
       const marked = within(theirs).getByText(words, { exact: false }).closest("[data-by-plugin]");
@@ -270,7 +288,7 @@ describe("Cleanup preview, one of each", () => {
       if (cmd === "cleanup_preview") return { preview: one, operationId: "op-1", auditSeq: 1 };
       throw new Error(`unexpected command ${cmd}`);
     });
-    render(<Cleanup />);
+    await renderTypes();
     await previewNow();
     expect(screen.getByText(/by moving 1 item \(1 file\) to quarantine/)).toBeInTheDocument();
     expect(screen.getByText(/1 item \(50\.0 MB\) would be kept/)).toBeInTheDocument();

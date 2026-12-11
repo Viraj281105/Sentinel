@@ -16,6 +16,10 @@ import {
   Link2,
   ScanSearch,
   Search,
+  ShieldAlert,
+  ShieldCheck,
+  TrendingDown,
+  TrendingUp,
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -27,6 +31,8 @@ import type { NodeStatus } from "../bindings/NodeStatus";
 import type { SavedScan } from "../bindings/SavedScan";
 import type { ScanProgressEvent } from "../bindings/ScanProgressEvent";
 import { CATEGORY } from "../lib/categories";
+import { OTHER_SERIES, SERIES } from "../lib/series";
+import { SegmentedBar, type Part } from "./charts";
 import { AnomalyPanel } from "./AnomalyPanel";
 import { ReadyMadeSearches } from "./ReadyMadeSearches";
 import { StaleFolders } from "./StaleFolders";
@@ -46,7 +52,10 @@ import {
   PathText,
   Rows,
   rowButton,
+  SectionTabs,
   Spinner,
+  StatStrip,
+  StatTile,
   Warning,
 } from "./ui";
 
@@ -77,42 +86,69 @@ function ScanSummary({ last }: { last: SavedScan }) {
   const notes: string[] = [];
   if (s.cancelled) notes.push("The analysis was cancelled, so totals are incomplete.");
   if (s.truncated) notes.push("A safety limit on depth or entry count was reached, so totals are incomplete.");
-  if (s.accessDenied > 0)
-    notes.push(
-      `${countOf(s.accessDenied, "folder")} could not be read without administrator rights and ${s.accessDenied === 1 ? "is" : "are"} not counted.`,
-    );
   if (s.errors > 0) notes.push(`${countOf(s.errors, "folder")} could not be read because of errors.`);
   const prev = last.previous;
+  const change = prev ? s.totalBytes - prev.totalBytes : null;
   return (
-    <div className="space-y-3">
-      <p className="text-xs text-ink-3">Analyzed {formatDateTime(last.finishedAtMs)}</p>
-      <p className="text-sm text-ink-2">
-        <span className="mr-1.5 text-5xl leading-tight font-semibold tracking-[-0.03em] text-accent tabular-nums [text-shadow:0_0_32px_var(--s-accent-glow)]">
-          {formatBytes(s.totalBytes)}
-        </span>{" "}
-        on disk in {countOf(s.files, "file")} and {countOf(s.dirs, "folder")}, analyzed in{" "}
-        {(s.elapsedMs / 1000).toFixed(1)} s.
-        {s.linksSkipped > 0 && (
-          <span className="text-ink-3">
-            {" "}
-            {s.linksSkipped === 1
-              ? "1 link (junction or symlink) was not followed."
-              : `${count(s.linksSkipped)} links (junctions and symlinks) were not followed.`}
-          </span>
-        )}
-      </p>
-      {prev && (
-        <p className="rounded-control border border-line bg-surface-2 px-3 py-2 text-sm text-ink-2">
-          Since the previous analysis on {formatDateTime(prev.finishedAtMs)}:{" "}
-          <span className="ml-1 text-lg font-semibold text-ink tabular-nums">
-            {formatDelta(s.totalBytes - prev.totalBytes)}
-          </span>
-        </p>
+    <>
+      <StatStrip>
+        <StatTile
+          icon={HardDrive}
+          label={`Analysis of ${last.root}`}
+          value={formatBytes(s.totalBytes)}
+          hint={`${countOf(s.files, "file")} · ${countOf(s.dirs, "folder")}`}
+          info={
+            <>
+              On disk, counted from folder listings in {(s.elapsedMs / 1000).toFixed(1)} s.
+              {s.linksSkipped > 0 &&
+                (s.linksSkipped === 1
+                  ? " 1 link (junction or symlink) was not followed."
+                  : ` ${count(s.linksSkipped)} links (junctions and symlinks) were not followed.`)}
+            </>
+          }
+        />
+        <StatTile
+          icon={change !== null && change < 0 ? TrendingDown : TrendingUp}
+          tone={change !== null && change > 0 ? "warn" : "accent"}
+          label="Since the previous analysis"
+          value={change === null ? "First analysis" : formatDelta(change)}
+          hint={prev ? formatDateTime(prev.finishedAtMs) : "Analyze again later to compare"}
+        />
+        <StatTile icon={Clock} tone="neutral" label="Analyzed" value={formatDateTime(last.finishedAtMs)} hint={`took ${(s.elapsedMs / 1000).toFixed(1)} s`} />
+        <StatTile
+          icon={s.accessDenied + s.errors > 0 ? ShieldAlert : ShieldCheck}
+          tone={s.accessDenied + s.errors > 0 ? "warn" : "accent"}
+          label="Unreadable folders"
+          value={count(s.accessDenied + s.errors)}
+          hint={
+            s.accessDenied > 0
+              ? "need administrator rights"
+              : s.errors > 0
+                ? "could not be read"
+                : "everything was read"
+          }
+          info={
+            s.accessDenied + s.errors > 0
+              ? [
+                  s.accessDenied > 0 &&
+                    `${countOf(s.accessDenied, "folder")} could not be read without administrator rights.`,
+                  s.errors > 0 && `${countOf(s.errors, "folder")} could not be read for another reason.`,
+                  "Their contents are not counted.",
+                ]
+                  .filter(Boolean)
+                  .join(" ")
+              : undefined
+          }
+        />
+      </StatStrip>
+      {notes.length > 0 && (
+        <div className="mb-4 space-y-1">
+          {notes.map((n) => (
+            <Warning key={n}>{n}</Warning>
+          ))}
+        </div>
       )}
-      {notes.map((n) => (
-        <Warning key={n}>{n}</Warning>
-      ))}
-    </div>
+    </>
   );
 }
 
@@ -160,30 +196,43 @@ function CategoryBreakdown({ last }: { last: SavedScan }) {
   const rows = [...last.categories].sort((a, b) =>
     a.category === "unknown" ? 1 : b.category === "unknown" ? -1 : b.bytes - a.bytes,
   );
+  // The five largest named categories get a colour; everything else is "Other" in grey.
+  const named = rows.filter((c) => c.category !== "unknown").slice(0, SERIES.length);
+  const fillOf = new Map(named.map((c, i) => [c.category, SERIES[i] ?? OTHER_SERIES]));
+  const parts: Part[] = [
+    ...named.map((c) => ({ label: CATEGORY[c.category].label, bytes: c.bytes, fill: fillOf.get(c.category) ?? OTHER_SERIES })),
+    {
+      label: "Other and not classified",
+      bytes: rows.filter((c) => !fillOf.has(c.category)).reduce((s, c) => s + c.bytes, 0),
+      fill: OTHER_SERIES,
+    },
+  ];
   return (
-    <ul className="-mx-2">
-      {rows.map((c) => {
-        const pct = percent(c.bytes, total);
-        const meta = CATEGORY[c.category];
-        const unknown = c.category === "unknown";
-        return (
-          <li
-            key={c.category}
-            className="flex items-center gap-3 rounded-control px-2 py-2 text-sm transition-colors hover:bg-surface-2"
-            title={meta.description}
-          >
-            <span className={cx("w-44 shrink-0 truncate lg:w-52", unknown ? "text-ink-3" : "font-medium")}>
-              {meta.label}
-            </span>
-            <span className="min-w-0 flex-1" aria-hidden>
-              <Meter percent={Math.max(pct, 0.5)} tone={unknown ? "neutral" : "accent"} className="!h-3" />
-            </span>
-            <span className="w-20 shrink-0 text-right font-semibold tabular-nums">{formatBytes(c.bytes)}</span>
-            <span className="w-12 shrink-0 text-right text-xs text-ink-3 tabular-nums">{pct.toFixed(1)}%</span>
-          </li>
-        );
-      })}
-    </ul>
+    <div className="space-y-4">
+      <SegmentedBar parts={parts} label="Space by category" />
+      <ul className="-mx-2 grid gap-x-6 lg:grid-cols-2">
+        {rows.map((c) => {
+          const pct = percent(c.bytes, total);
+          const meta = CATEGORY[c.category];
+          const unknown = c.category === "unknown";
+          return (
+            <li
+              key={c.category}
+              className="flex items-center gap-3 rounded-control px-2 py-1.5 text-sm transition-colors hover:bg-surface-2"
+              title={meta.description}
+            >
+              <span className={cx("size-2.5 shrink-0 rounded-sm", fillOf.get(c.category) ?? OTHER_SERIES)} aria-hidden />
+              <span className={cx("w-40 shrink-0 truncate", unknown ? "text-ink-3" : "font-medium")}>{meta.label}</span>
+              <span className="min-w-0 flex-1" aria-hidden>
+                <Meter percent={Math.max(pct, 0.5)} tone={unknown ? "neutral" : "accent"} className="!h-1.5" />
+              </span>
+              <span className="w-20 shrink-0 text-right font-semibold tabular-nums">{formatBytes(c.bytes)}</span>
+              <span className="w-12 shrink-0 text-right text-xs text-ink-3 tabular-nums">{pct.toFixed(1)}%</span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
@@ -413,38 +462,78 @@ function LargestFiles({ scanId }: { scanId: number }) {
 
 export function ScanResults({ last }: { last: SavedScan }) {
   return (
-    <div className="stagger space-y-4">
-      <Panel title={`Analysis of ${last.root}`} icon={HardDrive}>
-        <ScanSummary last={last} />
-      </Panel>
-      <Panel
-        title="Ready-made searches"
-        icon={Search}
-        description="One click each, answered from this analysis. They only list what is there; nothing is changed."
-      >
-        <ReadyMadeSearches key={last.scanId} scanId={last.scanId} />
-      </Panel>
-      <Panel title="Space by category" icon={ChartPie}>
-        <CategoryBreakdown last={last} />
-      </Panel>
-      {/* Side by side where there is room; the order stays the same. */}
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
-        <Panel title="What changed most" icon={ArrowUpDown}>
-          <AnomalyPanel scanId={last.scanId} />
-        </Panel>
-        <Panel title="How it has changed" icon={ChartLine}>
-          <GrowthHistory scanId={last.scanId} />
-        </Panel>
-      </div>
-      <Panel title="Largest folders" icon={FolderTree}>
-        <FolderExplorer key={last.scanId} scanId={last.scanId} />
-      </Panel>
-      <Panel title="Folders not changed lately" icon={Clock}>
-        <StaleFolders key={last.scanId} scanId={last.scanId} />
-      </Panel>
-      <Panel title="Largest files" icon={Files}>
-        <LargestFiles scanId={last.scanId} />
-      </Panel>
+    <div>
+      <ScanSummary last={last} />
+      <SectionTabs
+        id="storage-results"
+        label="Analysis views"
+        sections={[
+          {
+            id: "breakdown",
+            label: "Breakdown",
+            icon: ChartPie,
+            render: () => (
+              <Panel title="Space by category" icon={ChartPie} description="Every folder is put in a category by a fixed rule; hover a category for what it holds. Anything Sentinel cannot explain stays Not classified.">
+                <CategoryBreakdown last={last} />
+              </Panel>
+            ),
+          },
+          {
+            id: "folders",
+            label: "Folders",
+            icon: FolderTree,
+            render: () => (
+              <Panel title="Largest folders" icon={FolderTree}>
+                <FolderExplorer key={last.scanId} scanId={last.scanId} />
+              </Panel>
+            ),
+          },
+          {
+            id: "files",
+            label: "Largest files",
+            icon: Files,
+            render: () => (
+              <Panel title="Largest files" icon={Files}>
+                <LargestFiles scanId={last.scanId} />
+              </Panel>
+            ),
+          },
+          {
+            id: "changes",
+            label: "Changes",
+            icon: ArrowUpDown,
+            render: () => (
+              <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+                <Panel title="What changed most" icon={ArrowUpDown}>
+                  <AnomalyPanel scanId={last.scanId} />
+                </Panel>
+                <Panel title="How it has changed" icon={ChartLine}>
+                  <GrowthHistory scanId={last.scanId} />
+                </Panel>
+              </div>
+            ),
+          },
+          {
+            id: "search",
+            label: "Searches",
+            icon: Search,
+            render: () => (
+              <div className="space-y-4">
+                <Panel
+                  title="Ready-made searches"
+                  icon={Search}
+                  description="One click each, answered from this analysis. They only list what is there; nothing is changed."
+                >
+                  <ReadyMadeSearches key={last.scanId} scanId={last.scanId} />
+                </Panel>
+                <Panel title="Folders not changed lately" icon={Clock}>
+                  <StaleFolders key={last.scanId} scanId={last.scanId} />
+                </Panel>
+              </div>
+            ),
+          },
+        ]}
+      />
     </div>
   );
 }

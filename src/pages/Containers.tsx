@@ -8,17 +8,19 @@ import {
   Badge,
   Button,
   Callout,
-  Card,
   EmptyState,
   ErrorNote,
   Note,
   PageHeader,
   Panel,
   Rows,
+  SectionTabs,
+  StatStrip,
+  StatTile,
   Warning,
   type Tone,
 } from "../components/ui";
-import { formatBytes, formatDate } from "../lib/format";
+import { countOf, formatBytes, formatDate } from "../lib/format";
 import { describeError, ipc } from "../lib/ipc";
 
 /** Docker prints decimal units (1 GB = 1000 MB), so its figures are shown the same way. */
@@ -140,13 +142,17 @@ function DockerPanels({ d }: { d: DockerOverview }) {
       </Panel>
     );
   }
+  return <DockerUsage d={d} />;
+}
+
+function DockerUsage({ d }: { d: DockerOverview }) {
   return (
     <>
-      <Panel title={`Docker ${d.serverVersion ?? ""}`.trim()} icon={Container}>
-        <Note fine className="mb-2">
-          Sizes are the rounded figures Docker prints, so they are approximate. Sentinel only reads: nothing is pruned,
-          stopped or removed, and volumes can hold databases and other data you cannot recreate.
-        </Note>
+      <Panel
+        title={`Docker ${d.serverVersion ?? ""}`.trim()}
+        icon={Container}
+        description="Sizes are the rounded figures Docker prints, so they are approximate. Sentinel only reads: nothing is pruned, stopped or removed, and volumes can hold databases and other data you cannot recreate."
+      >
         <Rows>
           {d.usage.map((u) => (
             <li key={u.kind} className="flex items-center gap-3 py-2 text-sm">
@@ -171,9 +177,13 @@ function DockerPanels({ d }: { d: DockerOverview }) {
           </Warning>
         ))}
       </Panel>
+    </>
+  );
+}
 
-      <PrunePreview d={d} />
-
+function DockerLists({ d }: { d: DockerOverview }) {
+  return (
+    <div className="space-y-4">
       <Panel title={`Images (${d.images.length})`} icon={Layers}>
         {d.images.length === 0 ? (
           <Note>No images.</Note>
@@ -231,16 +241,18 @@ function DockerPanels({ d }: { d: DockerOverview }) {
           </Rows>
         )}
       </Panel>
-    </>
+    </div>
   );
 }
 
 function WslPanel({ w }: { w: WslInventory }) {
   return (
-    <Panel title={`WSL distributions (${w.distros.length})`} icon={SquareTerminal}>
+    <Panel
+      title={`WSL distributions (${w.distros.length})`}
+      icon={SquareTerminal}
+      description="Read from the registry; Sentinel does not run wsl.exe, so running state is not shown. Each distribution's disk is its whole filesystem and only grows until it is compacted, so Sentinel never offers to delete or shrink one."
+    >
       <Note fine className="mb-2">
-        Read from the registry; Sentinel does not run wsl.exe, so running state is not shown. Each distribution's disk is
-        its whole filesystem and only grows until it is compacted, so Sentinel never offers to delete or shrink one.
         Total on disk: {formatBytes(w.totalDiskBytes)}.
       </Note>
       {w.distros.length === 0 ? (
@@ -294,30 +306,70 @@ export function Containers() {
       setState({ s: "error", message: describeError(err) });
     }
   };
+  const running = state.s === "done" && state.docker.state === "running" ? state.docker : null;
+  const sum = (f: (u: DockerOverview["usage"][number]) => number | null) =>
+    running?.usage.reduce((t, u) => t + (f(u) ?? 0), 0) ?? 0;
   return (
     <>
-      <PageHeader title="Containers" subtitle="Docker images, containers and volumes, and WSL distributions. Read-only." />
-      <Card className="mb-4 flex flex-wrap items-center gap-4 p-5">
-        <p className="min-w-60 flex-1 text-sm text-ink-2">
-          Asks Docker's command-line client a fixed set of read-only questions. It never starts Docker or changes
-          anything.
-        </p>
-        <Button
-          variant="primary"
-          icon={Container}
-          busy={state.s === "loading"}
-          disabled={state.s === "loading"}
-          onClick={() => void run()}
-        >
-          {state.s === "done" ? "Refresh" : "Inspect"}
-        </Button>
-      </Card>
+      <PageHeader
+        title="Containers"
+        subtitle="Docker and WSL disk use. Read-only."
+        info="Sentinel asks Docker's command-line client a fixed set of read-only questions and reads WSL from the registry. It never starts Docker or changes anything."
+        actions={
+          <Button
+            variant="primary"
+            icon={Container}
+            busy={state.s === "loading"}
+            disabled={state.s === "loading"}
+            onClick={() => void run()}
+          >
+            {state.s === "done" ? "Refresh" : "Inspect"}
+          </Button>
+        }
+      />
+      {state.s === "idle" && (
+        <EmptyState icon={Container} title="Nothing inspected yet">
+          Choose Inspect to read Docker's images, containers and volumes and the size of each WSL disk.
+        </EmptyState>
+      )}
       {state.s === "error" && <ErrorNote message={state.message} />}
       {state.s === "done" && (
-        <div className="stagger space-y-4">
-          <DockerPanels d={state.docker} />
-          <WslPanel w={state.wsl} />
-        </div>
+        <>
+          <StatStrip>
+            <StatTile
+              icon={Container}
+              label="Docker uses"
+              value={running ? approx(sum((u) => u.sizeBytes)) : state.docker.state === "notRunning" ? "Not running" : "Not installed"}
+              hint={running ? `${countOf(running.images.length, "image")} · ${countOf(running.volumes.length, "volume")}` : "nothing to list"}
+              tone={running ? "accent" : "neutral"}
+            />
+            <StatTile
+              icon={Eye}
+              label="Docker calls reclaimable"
+              value={running ? approx(sum((u) => u.reclaimableBytes)) : "—"}
+              hint="its own estimate; categories overlap"
+              tone="warn"
+            />
+            <StatTile icon={Box} label="Containers" value={running ? running.containers.length : "—"} hint={running ? `${running.containers.filter((c) => c.state === "running").length} running` : undefined} tone="neutral" />
+            <StatTile icon={SquareTerminal} label="WSL disks" value={formatBytes(state.wsl.totalDiskBytes)} hint={countOf(state.wsl.distros.length, "distribution")} />
+          </StatStrip>
+          <SectionTabs
+            id="containers"
+            label="Container views"
+            sections={[
+              { id: "docker", label: "Docker", icon: Container, render: () => <DockerPanels d={state.docker} /> },
+              ...(running
+                ? [
+                    { id: "lists", label: "Images & volumes", icon: Layers, render: () => <DockerLists d={running} /> },
+                    ...(running.prunePreview
+                      ? [{ id: "prune", label: "Cleanup preview", icon: Eye, render: () => <PrunePreview d={running} /> }]
+                      : []),
+                  ]
+                : []),
+              { id: "wsl", label: "WSL", icon: SquareTerminal, badge: state.wsl.distros.length, render: () => <WslPanel w={state.wsl} /> },
+            ]}
+          />
+        </>
       )}
     </>
   );

@@ -17,7 +17,8 @@ export function Storage() {
     <>
       <PageHeader
         title="Storage"
-        subtitle="Drives on this computer, read directly from Windows. Figures use Explorer's units."
+        subtitle="Analyze a drive to see what is using its space."
+        info="Drives are read directly from Windows and figures use Explorer's units. Analysis only reads folder listings; it never opens file contents or changes anything."
       />
       {drives.status === "loading" && <Loading />}
       {drives.status === "error" && <ErrorNote message={drives.message} />}
@@ -25,7 +26,7 @@ export function Storage() {
         (drives.data.length === 0 ? (
           <EmptyState icon={HardDrive}>Windows reported no drives.</EmptyState>
         ) : (
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3" data-tour="drives">
             {drives.data.map((d) => (
               <DriveCard
                 key={d.root}
@@ -50,7 +51,7 @@ export function Storage() {
           </div>
         ))}
 
-      <div className="mt-6 space-y-4">
+      <div className="mt-5 space-y-4">
         {scan.error && <ErrorNote message={scan.error} />}
         {scan.running && <ScanProgressView run={scan.running} onCancel={(id) => void cancel(id)} />}
         {!scan.running && scan.last && (

@@ -69,6 +69,10 @@ function mockBackend(initial: ProjectSearch[], picked: string | null = null) {
   return calls;
 }
 
+async function openTab(name: RegExp | string) {
+  await userEvent.click(await screen.findByRole("tab", { name }));
+}
+
 describe("Projects page", () => {
   it("explains what it does before any folder is added", async () => {
     mockBackend([]);
@@ -81,7 +85,8 @@ describe("Projects page", () => {
     render(<Projects />);
     expect(await screen.findByText("2 projects")).toBeInTheDocument();
     expect(screen.getByText("1000 MB")).toBeInTheDocument();
-    expect(screen.getByText(/belongs to 1 project unchanged for more than 90 days/)).toBeInTheDocument();
+    const idle = screen.getByText("Idle over 90 days").closest("div.flex-1") as HTMLElement;
+    expect(idle).toHaveTextContent("1 project");
     const rows = screen.getAllByRole("button", { expanded: false });
     expect(rows[0]).toHaveTextContent("old-api"); // largest rebuildable first
     expect(rows[0]).toHaveTextContent("inactive");
@@ -107,6 +112,19 @@ describe("Projects page", () => {
     expect(calls).toContainEqual({ cmd: "find_projects", args: { root: "C:\\src" } });
   });
 
+  it("shows a failed search on the Projects tab, where Add folder is used", async () => {
+    mockIPC((cmd) => {
+      if (cmd === "project_searches") return [search("D:\\Projects", [active])];
+      if (cmd === "plugin:dialog|open") return "C:\\locked";
+      if (cmd === "find_projects") throw "C:\\locked could not be read";
+      throw new Error(`unexpected command ${cmd}`);
+    });
+    render(<Projects />);
+    await userEvent.click(await screen.findByRole("button", { name: /Add folder/ }));
+    expect(await screen.findByText(/C:\\locked could not be read/)).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /^Projects/ })).toHaveAttribute("aria-selected", "true");
+  });
+
   it("does nothing when the dialog is cancelled", async () => {
     const calls = mockBackend([], null);
     render(<Projects />);
@@ -117,10 +135,11 @@ describe("Projects page", () => {
   it("stops tracking a folder without touching it", async () => {
     const calls = mockBackend([search("D:\\Projects", [active])]);
     render(<Projects />);
+    await openTab(/Folders searched/);
     await userEvent.click(await screen.findByRole("button", { name: "Stop tracking D:\\Projects" }));
     expect(calls).toContainEqual({ cmd: "remove_project_search", args: { root: "D:\\Projects" } });
     expect(screen.queryByText("1 project")).not.toBeInTheDocument();
-    const list = screen.getByText("Folders searched").closest("section") as HTMLElement;
+    const list = screen.getByRole("heading", { name: "Folders searched" }).closest("section") as HTMLElement;
     expect(within(list).queryByText("D:\\Projects")).not.toBeInTheDocument();
   });
 });
@@ -200,6 +219,7 @@ describe("Projects page, a single project", () => {
     mockBackend([search("D:\\Projects", [active])]);
     render(<Projects />);
     expect(await screen.findByRole("heading", { name: "1 project" })).toBeInTheDocument();
+    await openTab(/Folders searched/);
     expect(screen.getByText(/1 project · searched/)).toBeInTheDocument();
   });
 });

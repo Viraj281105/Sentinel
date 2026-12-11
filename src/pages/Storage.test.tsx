@@ -202,6 +202,11 @@ const progress = (bytes: number): ScanProgressEvent => ({
   progress: { dirs: 1234, files: 56789, bytes, problems: 2 },
 });
 
+/** The analysis is split into tabs; open one by name. */
+async function openTab(name: RegExp | string) {
+  await userEvent.click(await screen.findByRole("tab", { name }));
+}
+
 describe("Storage analysis", () => {
   it("explains what analysis does before any scan", async () => {
     mockBackend();
@@ -237,26 +242,30 @@ describe("Storage analysis", () => {
 
     expect(await screen.findByText(/3 folders could not be read without administrator rights/)).toBeInTheDocument();
     expect(screen.getByText(/2 links \(junctions and symlinks\) were not followed/)).toBeInTheDocument();
-    expect(await screen.findByText("Junction, not followed")).toBeInTheDocument();
-    expect(screen.getByText("Access denied, not counted")).toBeInTheDocument();
-    expect(screen.getByText("2 files directly in this folder")).toBeInTheDocument();
-    expect(screen.getByText(/12 smaller folders \(3\.00 MB\) not listed individually/)).toBeInTheDocument();
-    expect(await screen.findByText(String.raw`C:\pagefile.sys`)).toBeInTheDocument();
 
-    // Category breakdown: largest first, "Not classified" last, shares of the total.
-    // The same words name a ready-made search, so look inside the breakdown's own panel.
+    // Category breakdown (the first tab): largest first, "Not classified" last, shares of the total.
     const panel = screen.getByRole("heading", { name: "Space by category" }).closest("section") as HTMLElement;
     const breakdown = within(panel).getByText("Package caches").closest("ul") as HTMLElement;
     const labels = within(breakdown).getAllByRole("listitem").map((li) => li.textContent ?? "");
     expect(labels[0]).toMatch(/^Package caches.*50\.0%$/);
     expect(labels[2]).toMatch(/^Not classified.*20\.0%$/);
-    // Tags explain classified folders and files; unclassified ones get none.
-    expect(screen.getByTitle("Windows page file (virtual memory)")).toHaveTextContent("Windows");
-    expect(screen.getByTitle("System restore points and volume shadow copies")).toBeInTheDocument();
+    expect(within(panel).getByRole("img", { name: /^Space by category: Package caches/ })).toBeInTheDocument();
 
     // Comparison with the previous analysis of the same drive.
-    expect(screen.getByText(/Since the previous analysis on/)).toBeInTheDocument();
+    expect(screen.getByText("Since the previous analysis")).toBeInTheDocument();
     expect(screen.getByText("+10.0 GB")).toBeInTheDocument();
+
+    await openTab("Largest files");
+    expect(await screen.findByText(String.raw`C:\pagefile.sys`)).toBeInTheDocument();
+    // Tags explain classified folders and files; unclassified ones get none.
+    expect(screen.getByTitle("Windows page file (virtual memory)")).toHaveTextContent("Windows");
+
+    await openTab("Folders");
+    expect(await screen.findByText("Junction, not followed")).toBeInTheDocument();
+    expect(screen.getByText("Access denied, not counted")).toBeInTheDocument();
+    expect(screen.getByText("2 files directly in this folder")).toBeInTheDocument();
+    expect(screen.getByText(/12 smaller folders \(3\.00 MB\) not listed individually/)).toBeInTheDocument();
+    expect(screen.getByTitle("System restore points and volume shadow copies")).toBeInTheDocument();
     expect(screen.getByText("+5.00 GB")).toBeInTheDocument();
     expect(screen.getByText("new or was under 1 MB")).toBeInTheDocument();
 
@@ -282,15 +291,18 @@ describe("Storage analysis", () => {
     mockBackend({ running: null, last: saved });
     render(<Storage />);
     expect(await screen.findByText(`Analysis of ${C}`)).toBeInTheDocument();
+    await openTab("Folders");
     expect(await screen.findByText("Users")).toBeInTheDocument();
   });
 
   it("loads a folder's history only when asked, and shows the drive's history panel", async () => {
     const calls = mockBackend({ running: null, last: saved });
     render(<Storage />);
+    await openTab("Changes");
     expect(await screen.findByText("How it has changed")).toBeInTheDocument();
     expect(await screen.findByText(/History appears after a second analysis/)).toBeInTheDocument();
     expect(calls.some((c) => c.cmd === "folder_history")).toBe(false);
+    await openTab("Folders");
     await userEvent.click(await screen.findByRole("button", { name: "Show history of this folder" }));
     expect(await screen.findByRole("button", { name: "Hide history of this folder" })).toBeInTheDocument();
     expect(calls.filter((c) => c.cmd === "folder_history")).toHaveLength(1);
@@ -337,6 +349,7 @@ describe("Storage, one folder at a time", () => {
       return listings[node];
     });
     render(<Storage />);
+    await openTab("Folders");
     await userEvent.click(await screen.findByRole("button", { name: /^Users/ }));
     expect(await screen.findByText("That folder could not be loaded.")).toBeInTheDocument();
     // Still where we were: the trail and the rows are there.
@@ -355,14 +368,22 @@ describe("Storage, one folder at a time", () => {
       () => ({ ...root, hiddenChildren: 1, children: [{ ...root.children[0], fileCount: 1 }] }),
     );
     render(<Storage />);
-    expect(await screen.findByText(/on disk in 1 file and 1 folder, analyzed/)).toBeInTheDocument();
+    expect(await screen.findByText("1 file · 1 folder")).toBeInTheDocument();
     expect(
-      screen.getByText(/1 folder could not be read without administrator rights and is not counted/),
+      screen.getByText(/1 folder could not be read without administrator rights\. 1 folder could not be read for another reason\. Their contents are not counted\./),
     ).toBeInTheDocument();
     expect(screen.getByText("1 folder could not be read because of errors.")).toBeInTheDocument();
     expect(screen.getByText(/1 link \(junction or symlink\) was not followed/)).toBeInTheDocument();
+    await openTab("Folders");
     expect(await screen.findByText(/1 smaller folder \(3\.00 MB\) not listed individually/)).toBeInTheDocument();
     expect(screen.getByTitle(/Users: .* in 1 file$/)).toBeInTheDocument();
+  });
+
+  it("does not say everything was read when folders failed for other reasons", async () => {
+    backendFor({ ...saved, stats: { ...saved.stats, accessDenied: 0, errors: 3 } }, () => listings[0] as DirListing);
+    render(<Storage />);
+    expect(await screen.findByText("could not be read")).toBeInTheDocument();
+    expect(screen.queryByText("everything was read")).not.toBeInTheDocument();
   });
 
   it("counts one file and one folder in the singular while analyzing", async () => {

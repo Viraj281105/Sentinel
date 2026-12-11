@@ -37,6 +37,11 @@
   --color-track: var(--s-track);
   --color-neutral: var(--s-neutral);
   --color-scrim: var(--s-scrim);
+  --color-series-1: var(--s-series-1);
+  --color-series-2: var(--s-series-2);
+  --color-series-3: var(--s-series-3);
+  --color-series-4: var(--s-series-4);
+  --color-series-5: var(--s-series-5);
 
   --shadow-panel: var(--s-shadow-panel);
   --shadow-raised: var(--s-shadow-raised);
@@ -150,6 +155,24 @@
   --s-scrim: rgb(15 23 42 / 0.42);
   --s-shadow-panel: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 14px 32px -24px rgb(30 41 59 / 0.45);
   --s-shadow-raised: 0 30px 70px -20px rgb(15 23 42 / 0.4);
+}
+
+/* Categorical series for charts (the dataviz reference palette, slots 1-5 in their fixed,
+   colour-blind-checked order). Dark steps by default, light steps for the light theme. A
+   chart that shows more parts folds the rest into "Other", drawn in --s-neutral. */
+:root {
+  --s-series-1: #338ced;
+  --s-series-2: #e76624;
+  --s-series-3: #00a888;
+  --s-series-4: #d28e05;
+  --s-series-5: #e24d8b;
+}
+:root[data-theme="light"] {
+  --s-series-1: #257de0;
+  --s-series-2: #f47230;
+  --s-series-3: #00b894;
+  --s-series-4: #f2a600;
+  --s-series-5: #ee7fac;
 }
 
 /* Accents: dark glass first, then the darker steps the light theme needs. */

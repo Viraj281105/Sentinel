@@ -1,8 +1,7 @@
-import { Archive, HardDrive, ShieldCheck, Sparkles, TrendingUp } from "lucide-react";
+import { Archive, HardDrive, Layers, ShieldCheck, Sparkles, TrendingDown, TrendingUp } from "lucide-react";
 import { useState } from "react";
 import type { Drive } from "../bindings/Drive";
 import type { DriveHistory } from "../bindings/DriveHistory";
-import type { DriveTrend } from "../bindings/DriveTrend";
 import type { RecoveryPlan } from "../bindings/RecoveryPlan";
 import { Ring, TrendChart } from "../components/charts";
 import {
@@ -17,7 +16,8 @@ import {
   PageHeader,
   Panel,
   Select,
-  Stat,
+  StatStrip,
+  StatTile,
   Warning,
 } from "../components/ui";
 import { formatBytes, formatDate, formatDelta, percent } from "../lib/format";
@@ -27,10 +27,9 @@ import { useCommand, type CommandState } from "../lib/useCommand";
 
 const letter = (root: string) => root.replace(/\\$/, "");
 
-function SystemDrive({ drives, trend, onNavigate }: { drives: Drive[]; trend?: DriveTrend; onNavigate: Navigate }) {
+function SystemDrive({ drives, onNavigate }: { drives: Drive[]; onNavigate: Navigate }) {
   const system = drives.find((d) => d.isSystem);
-  const measured = drives.filter((d) => d.space);
-  const totalFree = measured.reduce((sum, d) => sum + (d.space?.freeBytes ?? 0), 0);
+  const others = drives.filter((d) => !d.isSystem && d.space);
   const space = system?.space;
   const used = space ? percent(space.usedBytes, space.totalBytes) : 0;
   return (
@@ -43,25 +42,38 @@ function SystemDrive({ drives, trend, onNavigate }: { drives: Drive[]; trend?: D
             label={`${letter(system.root)} used space`}
             valueText={`${Math.round(used)}% used`}
           >
-            <span className="text-4xl font-semibold tracking-[-0.03em] tabular-nums">{Math.round(used)}%</span>
+            <span className="text-3xl font-semibold tracking-[-0.03em] tabular-nums">{Math.round(used)}%</span>
             <span className="text-xs text-ink-3">used</span>
           </Ring>
           <div className="min-w-48 flex-1 space-y-3">
             <p className="text-sm text-ink-2">
-              <span className="mr-1.5 text-3xl font-semibold tracking-[-0.02em] text-ink tabular-nums">
+              <span className="mr-1.5 text-2xl font-semibold tracking-[-0.02em] text-ink tabular-nums">
                 {formatBytes(space.freeBytes)}
               </span>
               free on the Windows drive ({letter(system.root)}) of {formatBytes(space.totalBytes)}.
             </p>
-            <dl>
-              <Stat label="Used" value={formatBytes(space.usedBytes)} />
-            </dl>
-            {trend && (
-              <p className="text-sm text-ink-2">
-                Free space on this drive changed by{" "}
-                <span className="font-semibold text-ink tabular-nums">{formatDelta(trend.freeChangeBytes)}</span> since{" "}
-                {formatDate(trend.sinceMs)}.
-              </p>
+            {others.length > 0 && (
+              <ul className="space-y-2.5">
+                {others.map((d) => {
+                  const s = d.space;
+                  if (!s) return null;
+                  const u = percent(s.usedBytes, s.totalBytes);
+                  return (
+                    <li key={d.root} className="text-sm">
+                      <span className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="mr-auto min-w-0 truncate font-medium">
+                          {letter(d.root)} {d.label}
+                        </span>
+                        {s.lowSpace && <Badge tone="warn">Low space</Badge>}
+                        <span className="text-xs text-ink-2 tabular-nums">
+                          {formatBytes(s.freeBytes)} free · {Math.round(u)}% used
+                        </span>
+                      </span>
+                      <Meter percent={u} tone={s.lowSpace ? "warn" : "accent"} className="!h-1.5" />
+                    </li>
+                  );
+                })}
+              </ul>
             )}
           </div>
         </div>
@@ -75,14 +87,9 @@ function SystemDrive({ drives, trend, onNavigate }: { drives: Drive[]; trend?: D
             {letter(d.root)} is low on space ({formatBytes(d.space?.freeBytes ?? 0)} free).
           </Warning>
         ))}
-      <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
-        <Note className="min-w-52 flex-1">
-          {formatBytes(totalFree)} free across {measured.length} measured {measured.length === 1 ? "drive" : "drives"}.
-        </Note>
-        <Button icon={HardDrive} onClick={() => onNavigate("storage")}>
-          Analyze a drive
-        </Button>
-      </div>
+      <Button icon={HardDrive} onClick={() => onNavigate("storage")}>
+        Analyze a drive
+      </Button>
     </div>
   );
 }
@@ -131,10 +138,7 @@ function Reclaimable({ onNavigate }: { onNavigate: Navigate }) {
         ) : (
           <>
             <p className="text-2xl font-semibold tracking-[-0.02em] text-ink-2">Not measured yet</p>
-            <Note className="mt-1">
-              Sentinel can look through its cleanup types and add up what is safe to remove. It only reads; nothing is
-              moved or deleted.
-            </Note>
+            <Note className="mt-1">Add up what is safe to remove. This only reads; nothing is moved.</Note>
           </>
         )}
       </div>
@@ -252,16 +256,49 @@ export function Overview({ onNavigate }: { onNavigate: Navigate }) {
   const locations = useCommand(ipc.protectedLocations);
   const system = drives.status === "ok" ? drives.data.find((d) => d.isSystem) : undefined;
   const trend = trends.status === "ok" ? trends.data.find((t) => t.root === system?.root) : undefined;
-  const others = drives.status === "ok" ? drives.data.filter((d) => !d.isSystem && d.space) : [];
+  const measured = drives.status === "ok" ? drives.data.filter((d) => d.space) : [];
+  const totalFree = measured.reduce((sum, d) => sum + (d.space?.freeBytes ?? 0), 0);
+  const low = measured.filter((d) => d.space?.lowSpace).length;
 
   return (
     <>
       <PageHeader title="Overview" subtitle="What Sentinel knows about this machine so far." />
+      <StatStrip>
+        <StatTile
+          icon={HardDrive}
+          tone={system?.space?.lowSpace ? "warn" : "accent"}
+          label={system ? `Free on ${letter(system.root)}` : "Windows drive"}
+          value={system?.space ? formatBytes(system.space.freeBytes) : "—"}
+          hint={system?.space ? `of ${formatBytes(system.space.totalBytes)}` : undefined}
+        />
+        <StatTile
+          icon={trend && trend.freeChangeBytes < 0 ? TrendingDown : TrendingUp}
+          tone={trend && trend.freeChangeBytes < 0 ? "warn" : "accent"}
+          label="Free space change"
+          value={trend ? formatDelta(trend.freeChangeBytes) : "—"}
+          hint={trend ? `since ${formatDate(trend.sinceMs)}` : "recorded hourly while open"}
+        />
+        <StatTile
+          icon={Layers}
+          tone={low > 0 ? "warn" : "neutral"}
+          label="Free on all drives"
+          value={formatBytes(totalFree)}
+          hint={`${measured.length} measured${low > 0 ? ` · ${low} low on space` : ""}`}
+        />
+        <StatTile
+          icon={ShieldCheck}
+          label="Protected locations"
+          value={locations.status === "ok" ? locations.data.length : locations.status === "error" ? "—" : "…"}
+          hint="never touched"
+          info="In addition to built-in rules for Git data, SSH keys, environment files and credential stores. See Settings, Safety."
+        />
+      </StatStrip>
+      {locations.status === "error" && <ErrorNote message={locations.message} />}
       <div className="stagger grid gap-4 lg:grid-cols-[1.35fr_1fr]">
         <Panel title="Storage" icon={HardDrive}>
           {drives.status === "loading" && <Loading />}
           {drives.status === "error" && <ErrorNote message={drives.message} />}
-          {drives.status === "ok" && <SystemDrive drives={drives.data} trend={trend} onNavigate={onNavigate} />}
+          {drives.status === "ok" && <SystemDrive drives={drives.data} onNavigate={onNavigate} />}
         </Panel>
         <Card as="section" className="relative flex flex-col overflow-hidden p-5">
           <span
@@ -280,44 +317,6 @@ export function Overview({ onNavigate }: { onNavigate: Navigate }) {
       </div>
       <div className="mt-4">
         {drives.status === "ok" && <FreeSpaceTrend drives={drives.data} history={history} />}
-      </div>
-      <div className="stagger mt-4 grid gap-4 md:grid-cols-2">
-        {others.length > 0 && (
-          <Panel title="Other drives">
-            <ul className="space-y-3">
-              {others.map((d) => {
-                const space = d.space;
-                if (!space) return null;
-                const used = percent(space.usedBytes, space.totalBytes);
-                return (
-                  <li key={d.root} className="text-sm">
-                    <span className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="mr-auto min-w-0 truncate font-medium">
-                        {letter(d.root)} {d.label}
-                      </span>
-                      {space.lowSpace && <Badge tone="warn">Low space</Badge>}
-                      <span className="text-ink-2 tabular-nums">
-                        {formatBytes(space.freeBytes)} free · {Math.round(used)}% used
-                      </span>
-                    </span>
-                    <Meter percent={used} tone={space.lowSpace ? "warn" : "accent"} />
-                  </li>
-                );
-              })}
-            </ul>
-          </Panel>
-        )}
-        <Panel title="Safety policy" icon={ShieldCheck}>
-          {locations.status === "loading" && <Loading />}
-          {locations.status === "error" && <ErrorNote message={locations.message} />}
-          {locations.status === "ok" && (
-            <p className="text-sm text-ink-2">
-              <span className="mr-1.5 text-3xl font-semibold text-ink">{locations.data.length}</span>
-              protected locations are active, in addition to built-in rules for Git data, SSH keys, environment files and
-              credential stores.
-            </p>
-          )}
-        </Panel>
       </div>
     </>
   );
