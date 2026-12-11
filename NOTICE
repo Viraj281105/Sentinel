@@ -1,0 +1,22 @@
+Sentinel
+Copyright 2026 Viraj Jadhao (https://github.com/Viraj281105)
+
+This product is developed and maintained by Viraj Jadhao.
+Source: https://github.com/Viraj281105/Sentinel
+
+Licensed under the Apache License, Version 2.0 (see LICENSE). If you redistribute
+Sentinel or a work derived from it, you must keep this NOTICE file, or its contents,
+with it, as section 4(d) of the License requires.
+
+"Sentinel" and the Sentinel shield logo identify this project and its author. The
+License does not grant permission to use them (section 6). A modified version must
+not be distributed under the Sentinel name or logo; see TRADEMARKS.md.
+
+Licence history: releases and commits before 2026-12-11 were published under the MIT
+License, which still applies to those copies. Later work is under Apache-2.0.
+
+Third-party components:
+- Geist and Geist Mono fonts, Copyright 2023 Vercel, in collaboration with
+  basement.studio, SIL Open Font License 1.1 (public/licenses/).
+- Rust crates and npm packages listed in the software bill of materials attached to
+  each release, each under its own licence.

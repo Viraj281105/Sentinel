@@ -1,6 +1,6 @@
 ; Sentinel's copy of Tauri's NSIS installer template. Based on tauri-cli v2.12.0 (the template
 ; embedded in the @tauri-apps/cli package), Copyright Tauri Programme within The Commons
-; Conservancy, Apache-2.0 OR MIT. One change, marked "Sentinel:" below. Read
+; Conservancy, Apache-2.0 OR MIT. Two changes, marked "Sentinel:" below. Read
 ; docs/RELEASING.md, "Upgrades", before editing this file or updating the CLI.
 Unicode true
 ManifestDPIAware true
@@ -905,6 +905,10 @@ SectionEnd
 
 Function RestorePreviousInstallLocation
   ReadRegStr $4 SHCTX "${MANUPRODUCTKEY}" ""
+  ; Sentinel: also offer the folder of an install made under the old publisher name
+  ; (installer-hooks.nsh), so an upgrade does not silently move it to the default folder.
+  StrCmp $4 "" 0 +2
+    ReadRegStr $4 SHCTX "${LEGACY_PRODUCTKEY}" ""
   StrCmp $4 "" +2 0
     StrCpy $INSTDIR $4
 FunctionEnd

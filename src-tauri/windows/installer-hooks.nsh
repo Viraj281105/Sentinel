@@ -6,6 +6,10 @@
 ; name its program (the sign-in entry and the shortcuts). User data is never touched.
 
 !define SIGNIN_RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
+; Where installs made while the publisher was "Sentinel" (before 2026-12-11) remember their
+; folder. The publisher is now the author's name, which moves the template's MANUPRODUCTKEY.
+; Written out in full: this file is included before the template defines PRODUCTNAME.
+!define LEGACY_PRODUCTKEY "Software\Sentinel\Sentinel"
 
 ; Folder and program name of a previous install that was moved away from, else empty.
 Var PreviousInstallDir
@@ -15,6 +19,9 @@ Var PreviousBinary
 !macro NSIS_HOOK_PREINSTALL
   StrCpy $PreviousInstallDir ""
   ReadRegStr $4 SHCTX "${MANUPRODUCTKEY}" ""
+  ${If} $4 == ""
+    ReadRegStr $4 SHCTX "${LEGACY_PRODUCTKEY}" ""
+  ${EndIf}
   ReadRegStr $5 SHCTX "${UNINSTKEY}" "UninstallString"
   ReadRegStr $PreviousBinary SHCTX "${UNINSTKEY}" "MainBinaryName"
   ${If} $PreviousBinary == ""
@@ -65,6 +72,11 @@ Var PreviousBinary
   ${If} $0 != ""
     WriteRegStr HKCU "${SIGNIN_RUN_KEY}" "${PRODUCTNAME}" '"$INSTDIR\${MAINBINARYNAME}.exe" --background'
   ${EndIf}
+
+  ; The legacy key only remembered a folder and the installer language; the new key holds both
+  ; now. It never held user data.
+  DeleteRegKey SHCTX "${LEGACY_PRODUCTKEY}"
+  DeleteRegKey /ifempty SHCTX "Software\Sentinel"
 
   ${If} $PreviousInstallDir != ""
     !insertmacro RetargetShortcut "$SMPROGRAMS\${PRODUCTNAME}.lnk"
