@@ -1,0 +1,34 @@
+name: Bug report
+description: Something in Sentinel does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Security problems go to the private advisory form instead**
+        (see SECURITY.md), never to a public issue.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Sentinel version
+      description: Settings → About shows it.
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 24H2
+  - type: textarea
+    id: log
+    attributes:
+      label: Log lines
+      description: Settings → About shows the log folder. Paste the relevant lines, after removing any paths you do not want to share.
+      render: text

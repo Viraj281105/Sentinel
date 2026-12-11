@@ -79,8 +79,9 @@ choosing to uninstall does what any uninstall does.
 #### How the customisation is built
 
 - `src-tauri/windows/installer.nsi` is Tauri's template from `@tauri-apps/cli` 2.12.0 with a header
-  comment and one change, marked `Sentinel:`: the upgrade branch of the reinstall page aborts, which
-  skips the page. The commit "vendor Tauri's NSIS template unchanged" holds the original, so
+  comment and two changes, marked `Sentinel:`: the upgrade branch of the reinstall page aborts, which
+  skips the page; and the folder of an install made under the old publisher name is pre-filled
+  (see "Publisher change" below). The commit "vendor Tauri's NSIS template unchanged" holds the original, so
   `git diff <that commit> -- src-tauri/windows/installer.nsi` is the whole change.
 - `src-tauri/windows/installer-hooks.nsh` (Tauri's `installerHooks`) does everything else. It uses
   the template's macros `CheckIfAppIsRunning`, `IsShortcutTarget` and `SetLnkAppUserModelId`.
@@ -173,16 +174,65 @@ first build downloads the NSIS tooling. Compute the checksum with
 
 ## Building in CI
 
-The **Installer** workflow (`.github/workflows/installer.yml`) runs on demand
-(Actions → Installer → Run workflow) and when a `v*` tag is pushed. It builds the installer and
-stores it, with `SHA256SUMS.txt`, as a workflow artifact. **It does not publish a release.**
-Publishing is outward-facing and stays a manual step: download the artifact, check it, and attach
-it to a release yourself.
+The **Installer** workflow (`.github/workflows/installer.yml`) runs only on demand
+(Actions → Installer → Run workflow). It builds the installer and keeps it, with
+`SHA256SUMS.txt`, as a workflow artifact: use it to try a build before tagging.
+
+## Publishing a release
+
+Releases are made by `.github/workflows/release.yml` when a tag `vX.Y.Z` (or
+`vX.Y.Z-alpha.N`, `-beta.N`, `-rc.N`, published as a pre-release) is pushed. Pushing the tag is
+the decision to publish; nothing else in the pipeline asks.
+
+1. `node scripts/release/version.mjs set X.Y.Z` writes the version into `Cargo.toml`,
+   `package.json`, its lockfile and `tauri.conf.json`. Run `cargo check` so `Cargo.lock` follows.
+2. In `CHANGELOG.md`, rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD` and start a new,
+   empty Unreleased section. The release notes are that section, word for word.
+3. Merge to `main` and wait for CI to pass on that commit.
+4. `git tag -a vX.Y.Z -m "Sentinel X.Y.Z"` and `git push origin vX.Y.Z`.
+
+What the workflow does, and refuses:
+
+| Job | Does | Fails when |
+|---|---|---|
+| verify | runs the release scripts' tests | the tag is not a release tag, any version file differs, CHANGELOG has no section for it, the commit is not on `main`, or CI has no successful run on the commit |
+| windows | builds from scratch (no cache): installer, portable zip (`Sentinel.exe` with LICENSE, NOTICE, TRADEMARKS.md), CycloneDX SBOMs for the Rust and npm dependencies, build-provenance attestations for the installer and zip, and winget manifests | the build fails |
+| crates | `cargo publish --dry-run` for `sentinel-safety` and `sentinel-query` | either would not package |
+| publish-crates | publishes both crates | runs only if the repository variable `PUBLISH_TO_CRATES` is `true`, in the `crates` environment |
+| github-release | creates the release with every file, `SHA256SUMS` and the notes | runs in the `release` environment |
+
+Actions are pinned to commit SHAs; Dependabot (`.github/dependabot.yml`) proposes updates weekly.
+
+### One-time repository set-up (maintainer, on GitHub)
+
+- Environments **release** and **crates**, each with the maintainer as required reviewer, so
+  every publish waits for an approval click.
+- A tag ruleset on `v*`: only the maintainer may create, update or delete release tags.
+- Branch protection on `main`: pull requests, CI required.
+- crates.io: publish the two crates once by hand (trusted publishing needs the crate to exist),
+  then add a trusted publisher for repository `Viraj281105/Sentinel`, workflow `release.yml`,
+  environment `crates`, and set the variable `PUBLISH_TO_CRATES` to `true`.
+- npm: nothing is published there. The frontend is part of the app, not a library.
+
+### winget
+
+Each release carries `Sentinel_X.Y.Z_winget-manifests.zip` (package `VirajJadhao.Sentinel`).
+Submitting it to `microsoft/winget-pkgs` is a manual pull request by the maintainer
+(`wingetcreate submit` or a fork of that repository). Check it first with
+`winget validate --manifest <folder>`.
+
+### Publisher change (2026-12-11)
+
+The publisher changed from "Sentinel" to "Viraj Jadhao" (ADR 0005). Tauri stores the install
+folder under `Software\<publisher>\<product>`, so an installer from before the change wrote
+`Software\Sentinel\Sentinel`. `installer-hooks.nsh` falls back to that key to find the previous
+folder and removes it afterwards. **Before the first release, upgrade a "Sentinel"-published
+install with the new installer once** (the "Checking an upgrade" steps above) and confirm the
+new folder is pre-filled and one uninstall entry remains.
 
 ## Before tagging a version
 
-1. Versions agree in `Cargo.toml` (`[workspace.package]`), `package.json` and
-   `src-tauri/tauri.conf.json`.
+1. `node scripts/release/version.mjs check vX.Y.Z` passes (the release workflow checks it too).
 2. CI on `main` is green (including the security audit job).
 3. The Phase 12 release checklist in ROADMAP.md is satisfied (security review, fuzzing of path
    handling, performance budget).

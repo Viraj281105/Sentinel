@@ -1,11 +1,17 @@
 [package]
 name = "sentinel-query"
-description = "Strict schema for read-only queries over saved analyses"
+description = "Strict, validated schema for read-only queries over saved disk analyses (Sentinel)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-publish.workspace = true
+publish = true
 license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["disk", "query", "schema", "storage", "analysis"]
+categories = ["filesystem", "parser-implementations"]
 
 [lints]
 workspace = true

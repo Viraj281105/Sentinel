@@ -1,11 +1,17 @@
 [package]
 name = "sentinel-safety"
-description = "Path canonicalization, protected-path policy and validated cleanup targets for Sentinel"
+description = "Windows path canonicalization, a protected-path policy and validated cleanup targets: the safety core of the Sentinel disk cleaner."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-publish.workspace = true
+publish = true
 license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["windows", "filesystem", "path", "safety", "cleanup"]
+categories = ["filesystem", "os::windows-apis"]
 
 [lints]
 workspace = true
@@ -24,3 +30,8 @@ features = [
 
 [dev-dependencies]
 tempfile = "3"
+
+[package.metadata.docs.rs]
+# The crate refuses to build anywhere but Windows.
+default-target = "x86_64-pc-windows-msvc"
+targets = ["x86_64-pc-windows-msvc"]
