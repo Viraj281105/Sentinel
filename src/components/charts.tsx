@@ -227,3 +227,37 @@ export function TrendChart({ points, label }: { points: TrendPoint[]; label: str
     </figure>
   );
 }
+
+export interface Part {
+  label: string;
+  bytes: number;
+  /** A class from `SERIES`, or `OTHER_SERIES` (lib/series.ts). */
+  fill: string;
+}
+
+/**
+ * One whole split into parts, as a single bar with a 2px gap between blocks. Each block names
+ * itself on hover; the list printed beside it carries the figures, so the bar prints none.
+ */
+export function SegmentedBar({ parts, label, className }: { parts: Part[]; label: string; className?: string }) {
+  const total = parts.reduce((s, p) => s + p.bytes, 0);
+  if (total <= 0) return null;
+  return (
+    <div
+      role="img"
+      aria-label={`${label}: ${parts.map((p) => `${p.label} ${formatBytes(p.bytes)}`).join(", ")}`}
+      className={cx("flex h-3.5 w-full gap-[2px] overflow-hidden rounded-full", className)}
+    >
+      {parts
+        .filter((p) => p.bytes > 0)
+        .map((p) => (
+          <span
+            key={p.label}
+            title={`${p.label}: ${formatBytes(p.bytes)} (${((p.bytes / total) * 100).toFixed(1)}%)`}
+            className={cx("h-full min-w-1 origin-left animate-grow transition-opacity hover:opacity-80", p.fill)}
+            style={{ flexGrow: p.bytes, flexBasis: 0 }}
+          />
+        ))}
+    </div>
+  );
+}

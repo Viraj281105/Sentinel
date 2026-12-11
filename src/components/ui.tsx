@@ -1,35 +1,133 @@
 // The shared building blocks. Pages use these rather than repeating class strings, so a
 // change of look happens here and in index.css. Colours are tokens (see index.css).
 import { AlertTriangle, CircleAlert, Info, Loader2, type LucideIcon } from "lucide-react";
+import type { CSSProperties } from "react";
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
+  useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type KeyboardEvent,
   type ReactNode,
   type Ref,
-  type RefObject,
   type SelectHTMLAttributes,
 } from "react";
 import { createPortal } from "react-dom";
 import { cx } from "../lib/cx";
 import type { Tone } from "../lib/tone";
+import { lastTab } from "../lib/tabMemory";
+import { useModalFocus } from "./useModalFocus";
 
 export type { Tone };
 
 // ---- Text ---------------------------------------------------------------------------
 
-export function PageHeader({ title, subtitle, actions }: { title: string; subtitle: string; actions?: ReactNode }) {
+export function PageHeader({
+  title,
+  subtitle,
+  info,
+  actions,
+}: {
+  title: string;
+  /** One short line. Anything longer belongs in `info`. */
+  subtitle: string;
+  /** More about the page, behind an (i) button beside the title. */
+  info?: ReactNode;
+  actions?: ReactNode;
+}) {
   return (
-    <header className="mb-6 flex items-end gap-4">
+    <header className="mb-5 flex items-end gap-4">
       <div className="min-w-0 flex-1">
-        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.02em]">{title}</h1>
-        <p className="mt-1 text-sm text-ink-2">{subtitle}</p>
+        <div className="flex items-center gap-2">
+          <h1 className="text-[1.6rem] leading-tight font-semibold tracking-[-0.02em]">{title}</h1>
+          {info && <InfoTip label={`About ${title}`}>{info}</InfoTip>}
+        </div>
+        <p className="mt-0.5 text-sm text-ink-2">{subtitle}</p>
       </div>
       {actions}
     </header>
+  );
+}
+
+/**
+ * An (i) button that shows an explanation on hover, focus or click. The text is always in the
+ * page for assistive technology (the button is described by it); the floating copy is drawn
+ * into `document.body` so no scrolling panel can clip it.
+ */
+export function InfoTip({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+  const id = useId();
+  const button = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const [pos, setPos] = useState<CSSProperties>({});
+  const shown = open || pinned;
+
+  useLayoutEffect(() => {
+    if (!shown || !button.current) return;
+    const r = button.current.getBoundingClientRect();
+    const width = Math.min(320, window.innerWidth - 24);
+    const left = Math.min(Math.max(12, r.left + r.width / 2 - width / 2), window.innerWidth - width - 12);
+    const below = r.bottom + 8;
+    setPos(
+      below + 140 > window.innerHeight
+        ? { left, width, bottom: window.innerHeight - r.top + 8 }
+        : { left, width, top: below },
+    );
+  }, [shown]);
+
+  useEffect(() => {
+    if (!shown) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        setPinned(false);
+      }
+    };
+    const onDown = (e: MouseEvent) => {
+      if (!button.current?.contains(e.target as Node)) setPinned(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onDown);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onDown);
+    };
+  }, [shown]);
+
+  return (
+    <span className={cx("inline-flex align-middle", className)}>
+      <button
+        ref={button}
+        type="button"
+        aria-label={label}
+        aria-describedby={id}
+        onMouseEnter={() => setOpen(true)}
+        onMouseLeave={() => setOpen(false)}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onClick={() => setPinned((p) => !p)}
+        className="inline-flex size-5 cursor-help items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-surface-2 hover:text-accent"
+      >
+        <Info className="size-3.5" aria-hidden />
+      </button>
+      <span id={id} className="sr-only">
+        {children}
+      </span>
+      {shown &&
+        createPortal(
+          <span
+            aria-hidden
+            style={{ position: "fixed", ...pos }}
+            className="z-[60] animate-fade rounded-control border border-line-strong bg-raised px-3 py-2 text-left text-xs leading-relaxed font-normal tracking-normal text-ink-2 shadow-raised backdrop-blur-xl"
+          >
+            {children}
+          </span>,
+          document.body,
+        )}
+    </span>
   );
 }
 
@@ -80,7 +178,7 @@ export function Panel({
 }: {
   title: ReactNode;
   icon?: LucideIcon;
-  /** One or two sentences under the title. */
+  /** One or two sentences about the section, shown from an (i) button beside the title. */
   description?: ReactNode;
   /** Buttons or badges at the top right. */
   actions?: ReactNode;
@@ -92,8 +190,12 @@ export function Panel({
       <div className="mb-3 flex items-start gap-3">
         {Icon && <Icon className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />}
         <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold tracking-[-0.005em]">{title}</h2>
-          {description && <p className="mt-1 text-sm text-ink-2">{description}</p>}
+          <div className="flex items-center gap-1.5">
+            <h2 className="text-sm font-semibold tracking-[-0.005em]">{title}</h2>
+            {description && (
+              <InfoTip label={`About ${typeof title === "string" ? title : "this section"}`}>{description}</InfoTip>
+            )}
+          </div>
         </div>
         {actions}
       </div>
@@ -292,11 +394,14 @@ export function Tabs<T extends string>({
   tabs,
   value,
   onChange,
+  idBase,
 }: {
   label: string;
-  tabs: { id: T; label: string }[];
+  tabs: { id: T; label: string; icon?: LucideIcon; badge?: ReactNode }[];
   value: T;
   onChange: (id: T) => void;
+  /** When the caller draws a tab panel: ids `${idBase}-tab-${id}` and `${idBase}-panel`. */
+  idBase?: string;
 }) {
   const list = useRef<HTMLDivElement>(null);
   function onKeyDown(e: KeyboardEvent) {
@@ -328,20 +433,27 @@ export function Tabs<T extends string>({
     >
       {tabs.map((t) => {
         const selected = t.id === value;
+        const Icon = t.icon;
         return (
           <button
             key={t.id}
             type="button"
             role="tab"
+            id={idBase ? `${idBase}-tab-${t.id}` : undefined}
+            aria-controls={idBase && selected ? `${idBase}-panel` : undefined}
             aria-selected={selected}
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(t.id)}
             className={cx(
-              "cursor-pointer rounded-[0.45rem] px-3 py-1 text-sm transition-colors duration-150",
+              "inline-flex cursor-pointer items-center gap-1.5 rounded-[0.45rem] px-3 py-1 text-sm transition-colors duration-150",
               selected ? "bg-accent-soft font-medium text-ink" : "text-ink-2 hover:text-ink",
             )}
           >
+            {Icon && <Icon className={cx("size-3.5 shrink-0", selected && "text-accent")} aria-hidden />}
             {t.label}
+            {t.badge !== undefined && t.badge !== null && (
+              <span className="rounded-full bg-surface-2 px-1.5 text-[11px] text-ink-2 tabular-nums">{t.badge}</span>
+            )}
           </button>
         );
       })}
@@ -532,6 +644,121 @@ export function Stat({ label, value, detail }: { label: string; value: ReactNode
   );
 }
 
+const TILE_ICON: Record<Tone, string> = {
+  accent: "bg-accent-soft text-accent",
+  neutral: "bg-surface-2 text-ink-2",
+  warn: "bg-warn-soft text-warn",
+  danger: "bg-danger-soft text-danger",
+};
+
+/**
+ * One headline figure with an icon: the strip of these at the top of a page says the most
+ * important things before any panel does. `hint` is a short line under the figure; longer
+ * explanations go in `info`.
+ */
+export function StatTile({
+  icon: Icon,
+  label,
+  value,
+  hint,
+  info,
+  tone = "accent",
+  action,
+  className,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: ReactNode;
+  hint?: ReactNode;
+  info?: ReactNode;
+  tone?: Tone;
+  action?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <Card className={cx("flex min-w-0 items-start gap-3 p-4", className)}>
+      <span className={cx("flex size-9 shrink-0 items-center justify-center rounded-control", TILE_ICON[tone])}>
+        <Icon className="size-[1.1rem]" aria-hidden />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1">
+          <p className="truncate text-xs text-ink-3">{label}</p>
+          {info && <InfoTip label={`About ${label}`}>{info}</InfoTip>}
+        </div>
+        <p className="truncate text-xl leading-tight font-semibold tracking-[-0.02em] tabular-nums">{value}</p>
+        {hint && <p className="mt-0.5 truncate text-xs text-ink-2">{hint}</p>}
+        {action && <div className="mt-2">{action}</div>}
+      </div>
+    </Card>
+  );
+}
+
+/** A row of `StatTile`s that wraps on narrow windows. */
+export function StatStrip({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cx("stagger mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4", className)}>{children}</div>;
+}
+
+export interface Section<T extends string> {
+  id: T;
+  label: string;
+  icon?: LucideIcon;
+  /** A small count or figure beside the label. */
+  badge?: ReactNode;
+  render: () => ReactNode;
+}
+
+/**
+ * Splits a long page into tabs, one screen each. Only the chosen tab is rendered, so work a
+ * tab does when it appears (reading the disk, asking the backend) waits until it is opened.
+ */
+export function SectionTabs<T extends string>({
+  id,
+  label,
+  sections,
+  initial,
+}: {
+  /** Remembers the chosen tab under this name for as long as Sentinel is open. */
+  id: string;
+  label: string;
+  sections: Section<T>[];
+  initial?: T;
+}) {
+  const fallback = initial ?? sections[0]?.id;
+  const remembered = lastTab.get(id) as T | undefined;
+  const [value, setValue] = useState<T | undefined>(
+    remembered && sections.some((s) => s.id === remembered) ? remembered : fallback,
+  );
+  const base = useId();
+  const current = sections.find((s) => s.id === value) ?? sections[0];
+  if (!current) return null;
+  const choose = (next: T) => {
+    lastTab.set(id, next);
+    setValue(next);
+  };
+  return (
+    <div>
+      <div className="mb-4 overflow-x-auto">
+        <Tabs
+          label={label}
+          idBase={base}
+          tabs={sections.map((s) => ({ id: s.id, label: s.label, icon: s.icon, badge: s.badge }))}
+          value={current.id}
+          onChange={choose}
+        />
+      </div>
+      <div
+        role="tabpanel"
+        id={`${base}-panel`}
+        aria-labelledby={`${base}-tab-${current.id}`}
+        key={current.id}
+        className="animate-fade"
+      >
+        {current.render()}
+      </div>
+    </div>
+  );
+}
+
 /** Term and description pairs in two columns. Children are `<Fact>`s. */
 export function Facts({ children, className }: { children: ReactNode; className?: string }) {
   return <dl className={cx("grid grid-cols-[10rem_1fr] gap-x-3 gap-y-1.5 text-sm", className)}>{children}</dl>;
@@ -548,45 +775,6 @@ export function Fact({ term, children, className }: { term: string; children: Re
 
 // ---- Dialog ---------------------------------------------------------------------------
 
-const FOCUSABLE =
-  'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
-
-/** Keeps Tab inside `box` while it is open, then puts focus back where it was. */
-function useModalFocus(box: RefObject<HTMLDivElement | null>) {
-  useEffect(() => {
-    // Where focus was, then everything around it, in case it is gone by the time this closes.
-    const from: HTMLElement[] = [];
-    for (let e = document.activeElement; e instanceof HTMLElement && e !== document.body; e = e.parentElement) {
-      from.push(e);
-    }
-    function onKeyDown(e: globalThis.KeyboardEvent) {
-      const dialog = box.current;
-      if (e.key !== "Tab" || !dialog) return;
-      const inside = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)];
-      const first = inside[0];
-      const last = inside[inside.length - 1];
-      const at = document.activeElement;
-      // A button that became disabled drops focus outside; bring it back in.
-      const outside = !dialog.contains(at) || at === dialog;
-      if (!first || !last) {
-        e.preventDefault();
-        dialog.focus();
-      } else if (outside || at === (e.shiftKey ? first : last)) {
-        e.preventDefault();
-        (e.shiftKey ? last : first).focus();
-      }
-    }
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      const back = from.find((e) => e.isConnected);
-      if (!back) return;
-      // A surrounding block cannot take focus unless told it may.
-      if (back !== from[0] && !back.hasAttribute("tabindex")) back.tabIndex = -1;
-      back.focus();
-    };
-  }, [box]);
-}
 
 /**
  * A modal surface over a blurred page: the look, the ARIA wiring, Tab kept inside and focus

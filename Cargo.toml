@@ -7,7 +7,10 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.90"
 publish = false
-license = "MIT"
+license = "Apache-2.0"
+authors = ["Viraj Jadhao <https://github.com/Viraj281105>"]
+repository = "https://github.com/Viraj281105/Sentinel"
+homepage = "https://github.com/Viraj281105/Sentinel"
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

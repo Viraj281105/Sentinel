@@ -2,6 +2,10 @@ import { open } from "@tauri-apps/plugin-dialog";
 import {
   Boxes,
   ChevronDown,
+  Coffee,
+  Cpu,
+  Hammer,
+  Moon,
   ChevronRight,
   FolderPlus,
   FolderSearch,
@@ -31,7 +35,10 @@ import {
   PathText,
   rowButton,
   Rows,
+  SectionTabs,
   Select,
+  StatStrip,
+  StatTile,
   Warning,
 } from "../components/ui";
 import { cx } from "../lib/cx";
@@ -240,49 +247,52 @@ export function Projects() {
   const inactive = projects.filter((p) => isInactive(p, now));
   const inactiveRebuildable = inactive.reduce((s, p) => s + rebuildable(p), 0);
 
+  const foldersPanel = (
+    <Panel title="Folders searched" icon={FolderSearch}>
+      {searches === null && !error && <Loading />}
+      {searches?.length === 0 && (
+        <div className="mb-3">
+          <EmptyState>
+            Choose Add folder… and pick where you keep code.
+          </EmptyState>
+        </div>
+      )}
+      <Rows className="text-sm">
+        {searches?.map((s) => (
+          <li key={s.root} className="flex items-center gap-2 py-2">
+            <span className="min-w-0 flex-1">
+              <PathText path={s.root} className="block" />
+              <span className="block text-xs text-ink-3">
+                {countOf(s.detection.projects.length, "project")} · searched {formatDateTime(s.searchedAtMs)}
+                {s.detection.truncated && " · stopped at a safety limit, some projects may be missing"}
+              </span>
+            </span>
+            <IconButton
+              label={`Search ${s.root} again`}
+              icon={RefreshCw}
+              busy={busy === s.root}
+              onClick={() => void run(s.root)}
+              disabled={busy !== null}
+            />
+            <IconButton
+              label={`Stop tracking ${s.root}`}
+              icon={Trash2}
+              onClick={() => void remove(s.root)}
+              disabled={busy !== null}
+            />
+          </li>
+        ))}
+      </Rows>
+    </Panel>
+  );
+
   return (
     <>
       <PageHeader
         title="Projects"
-        subtitle="Development projects in folders you choose, and the space their rebuildable folders use."
-      />
-      <div className="space-y-4">
-        <Panel title="Folders searched" icon={FolderSearch}>
-          {searches === null && !error && <Loading />}
-          {searches?.length === 0 && (
-            <div className="mb-3">
-              <EmptyState>
-                Choose a folder where you keep code. Sentinel reads project files there; it never runs install scripts,
-                builds or Git commands.
-              </EmptyState>
-            </div>
-          )}
-          <Rows className="mb-3 text-sm">
-            {searches?.map((s) => (
-              <li key={s.root} className="flex items-center gap-2 py-2">
-                <span className="min-w-0 flex-1">
-                  <PathText path={s.root} className="block" />
-                  <span className="block text-xs text-ink-3">
-                    {countOf(s.detection.projects.length, "project")} · searched {formatDateTime(s.searchedAtMs)}
-                    {s.detection.truncated && " · stopped at a safety limit, some projects may be missing"}
-                  </span>
-                </span>
-                <IconButton
-                  label={`Search ${s.root} again`}
-                  icon={RefreshCw}
-                  busy={busy === s.root}
-                  onClick={() => void run(s.root)}
-                  disabled={busy !== null}
-                />
-                <IconButton
-                  label={`Stop tracking ${s.root}`}
-                  icon={Trash2}
-                  onClick={() => void remove(s.root)}
-                  disabled={busy !== null}
-                />
-              </li>
-            ))}
-          </Rows>
+        subtitle="Your code folders and the space their rebuildable output uses."
+        info="Sentinel reads project files in folders you choose; it never runs install scripts, builds or Git commands. Rebuildable folders (node_modules, target, .venv and similar) are ones the project's own tools can recreate."
+        actions={
           <Button
             variant="primary"
             icon={FolderPlus}
@@ -292,53 +302,81 @@ export function Projects() {
           >
             Add folder…
           </Button>
-          {error && (
-            <div className="mt-3">
-              <ErrorNote message={error} />
-            </div>
-          )}
-        </Panel>
-
-        {inactiveRebuildable > 0 && (
-          <ProjectCleanup
-            projects={inactive.filter((p) => rebuildable(p) > 0).map((p) => p.path)}
-            bytes={inactiveRebuildable}
-          />
-        )}
-
-        {projects.length > 0 && (
-          <Panel title={countOf(projects.length, "project")} icon={Boxes}>
-            <p className="mb-4 text-sm text-ink-2">
-              <span className="mr-1.5 text-3xl font-semibold tracking-[-0.02em] text-ink tabular-nums">
-                {formatBytes(totalRebuildable)}
-              </span>{" "}
-              in folders the projects' own tools can rebuild.{" "}
-              {inactive.length > 0 && (
-                <>
-                  <span className="font-semibold text-ink tabular-nums">{formatBytes(inactiveRebuildable)}</span> of that
-                  belongs to {inactive.length} {inactive.length === 1 ? "project" : "projects"} unchanged for more than{" "}
-                  {INACTIVE_DAYS} days.
-                </>
-              )}
-            </p>
-            <label className="mb-2 flex items-center gap-2 text-sm text-ink-2">
-              Sort by
-              <Select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
-                <option value="rebuildable">Rebuildable space</option>
-                <option value="activity">Least recently changed</option>
-                <option value="name">Name</option>
-              </Select>
-            </label>
-            <Rows>
-              {projects.map((p) => (
-                <ProjectRow key={p.path} p={p} now={now} largest={largestRebuildable} />
-              ))}
-            </Rows>
-          </Panel>
-        )}
-        <RuntimeInventory />
-        <JvmCaches />
-      </div>
+        }
+      />
+      <StatStrip>
+        <StatTile icon={Boxes} label="Projects found" value={projects.length} hint={countOf(searches?.length ?? 0, "folder") + " searched"} />
+        <StatTile icon={Hammer} label="Rebuildable space" value={formatBytes(totalRebuildable)} hint="tools can recreate it" />
+        <StatTile
+          icon={Moon}
+          tone={inactiveRebuildable > 0 ? "warn" : "neutral"}
+          label={`Idle over ${INACTIVE_DAYS} days`}
+          value={formatBytes(inactiveRebuildable)}
+          hint={countOf(inactive.length, "project")}
+        />
+        <StatTile
+          icon={GitBranch}
+          tone="neutral"
+          label="Under Git"
+          value={projects.filter((p) => p.git).length}
+          hint="Git data is always protected"
+        />
+      </StatStrip>
+      {/* Above the tabs: "Add folder…" is in the header, so its errors must show on every tab. */}
+      {error && (
+        <div className="mb-4">
+          <ErrorNote message={error} />
+        </div>
+      )}
+      <SectionTabs
+        id="projects"
+        label="Project views"
+        sections={[
+          {
+            id: "projects",
+            label: "Projects",
+            icon: Boxes,
+            badge: projects.length || undefined,
+            render: () => (
+              <div className="space-y-4">
+                {inactiveRebuildable > 0 && (
+                  <ProjectCleanup
+                    projects={inactive.filter((p) => rebuildable(p) > 0).map((p) => p.path)}
+                    bytes={inactiveRebuildable}
+                  />
+                )}
+                {projects.length === 0 ? (
+                  foldersPanel
+                ) : (
+                  <Panel
+                    title={countOf(projects.length, "project")}
+                    icon={Boxes}
+                    actions={
+                      <label className="flex items-center gap-2 text-sm text-ink-2">
+                        Sort by
+                        <Select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
+                          <option value="rebuildable">Rebuildable space</option>
+                          <option value="activity">Least recently changed</option>
+                          <option value="name">Name</option>
+                        </Select>
+                      </label>
+                    }
+                  >
+                    <Rows>
+                      {projects.map((p) => (
+                        <ProjectRow key={p.path} p={p} now={now} largest={largestRebuildable} />
+                      ))}
+                    </Rows>
+                  </Panel>
+                )}
+              </div>
+            ),
+          },
+          { id: "folders", label: "Folders searched", icon: FolderSearch, badge: searches?.length || undefined, render: () => foldersPanel },
+          { id: "runtimes", label: "Runtimes", icon: Cpu, render: () => <RuntimeInventory /> },
+          { id: "jvm", label: "Maven & Gradle", icon: Coffee, render: () => <JvmCaches /> },
+        ]}
+      />
     </>
   );
 }

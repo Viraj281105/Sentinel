@@ -1,5 +1,8 @@
 import {
   AppWindow,
+  Archive,
+  Brush,
+  Sparkles,
   Boxes,
   CircleHelp,
   Container,
@@ -25,7 +28,18 @@ import { ByPlugin } from "../components/ByPlugin";
 import { RecoveryPlanPanel } from "../components/RecoveryPlanPanel";
 import { PreviewResult } from "../components/PreviewResult";
 import { QuarantinePanel } from "../components/QuarantinePanel";
-import { Button, Card, ErrorNote, Loading, PageHeader, Panel, Warning, type Tone } from "../components/ui";
+import {
+  Button,
+  Callout,
+  ErrorNote,
+  InfoTip,
+  Loading,
+  PageHeader,
+  Panel,
+  SectionTabs,
+  Warning,
+  type Tone,
+} from "../components/ui";
 import { CATEGORY } from "../lib/categories";
 import { cx } from "../lib/cx";
 import { formatDays } from "../lib/format";
@@ -131,37 +145,60 @@ function ProviderCard({ info, onMoved }: { info: ProviderInfo; onMoved: () => vo
 export function Cleanup() {
   const providers = useCommand(ipc.cleanupProviders);
   const [version, setVersion] = useState(0);
+  const moved = () => setVersion((v) => v + 1);
   return (
     <>
       <PageHeader title="Cleanup" subtitle="See exactly what a cleanup would remove, and why." />
-      <Card className="mb-4 flex items-start gap-3 p-4 text-sm">
-        <ShieldCheck className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden />
-        <div className="min-w-0 flex-1 space-y-1">
-          <p className="text-ink-2">
-            <span className="font-semibold text-ink">Nothing is removed without your confirmation.</span> A preview only
-            reads folder listings and file dates. When you confirm, items move to a private quarantine folder on the
-            same drive, where you can restore them for 14 days; after that they are deleted permanently.
-          </p>
-          <p className="text-xs leading-relaxed text-ink-3">
+      <Callout tone="accent" icon={ShieldCheck} className="mb-4">
+        <span className="flex items-center gap-1.5">
+          <span>
+            <span className="font-semibold text-ink">Nothing is removed without your confirmation.</span> Items go to
+            quarantine and can be restored for 14 days.
+          </span>
+          <InfoTip label="How cleanup works">
+            A preview only reads folder listings and file dates. When you confirm, items move to a private quarantine
+            folder on the same drive, where you can restore them for 14 days; after that they are deleted permanently.
             Files in use are skipped. Which programs or projects an item belongs to is not shown yet.
-          </p>
-        </div>
-      </Card>
-      <div className="mb-4">
-        <RecoveryPlanPanel onMoved={() => setVersion((v) => v + 1)} />
-      </div>
-      {providers.status === "loading" && <Loading />}
-      {providers.status === "error" && <ErrorNote message={providers.message} />}
-      {providers.status === "ok" && (
-        <div className="stagger space-y-4">
-          {providers.data.map((p) => (
-            <ProviderCard key={p.id} info={p} onMoved={() => setVersion((v) => v + 1)} />
-          ))}
-        </div>
-      )}
-      <div className="mt-4">
-        <QuarantinePanel version={version} />
-      </div>
+          </InfoTip>
+        </span>
+      </Callout>
+      <SectionTabs
+        id="cleanup"
+        label="Cleanup views"
+        sections={[
+          {
+            id: "plan",
+            label: "Free up space",
+            icon: Sparkles,
+            render: () => <RecoveryPlanPanel onMoved={moved} />,
+          },
+          {
+            id: "types",
+            label: "Cleanup types",
+            icon: Brush,
+            badge: providers.status === "ok" ? providers.data.length : undefined,
+            render: () => (
+              <>
+                {providers.status === "loading" && <Loading />}
+                {providers.status === "error" && <ErrorNote message={providers.message} />}
+                {providers.status === "ok" && (
+                  <div className="stagger space-y-3">
+                    {providers.data.map((p) => (
+                      <ProviderCard key={p.id} info={p} onMoved={moved} />
+                    ))}
+                  </div>
+                )}
+              </>
+            ),
+          },
+          {
+            id: "quarantine",
+            label: "Quarantine",
+            icon: Archive,
+            render: () => <QuarantinePanel version={version} />,
+          },
+        ]}
+      />
     </>
   );
 }

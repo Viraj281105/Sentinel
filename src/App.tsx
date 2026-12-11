@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { NotImplemented } from "./components/NotImplemented";
 import { Sidebar } from "./components/Sidebar";
+import { Tour } from "./components/Tour";
+import { maybeStartTour, startTour, useTourOpen } from "./lib/tour";
 import { PAGES, type PageId } from "./lib/nav";
 import { Activity } from "./pages/Activity";
 import { Cleanup } from "./pages/Cleanup";
@@ -44,9 +46,13 @@ function Page({ id, onNavigate }: { id: PageId; onNavigate: (id: PageId) => void
 
 export default function App() {
   const [page, setPage] = useState<PageId>("overview");
+  const touring = useTourOpen();
+  const navigate = useCallback((id: PageId) => setPage(id), []);
+  useEffect(() => maybeStartTour(), []);
   return (
     <div className="flex h-full">
-      <Sidebar current={page} onSelect={setPage} />
+      <Sidebar current={page} onSelect={setPage} onTour={startTour} />
+      {touring && <Tour onNavigate={navigate} />}
       {/* Keyed by page: each page starts at the top and plays its entrance once. */}
       <main key={page} className="min-w-0 flex-1 overflow-y-auto px-8 py-7">
         <div className="page mx-auto max-w-6xl">

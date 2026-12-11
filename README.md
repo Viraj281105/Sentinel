@@ -7,6 +7,9 @@ and WSL disks, old toolchains) but works for anyone.
 > **Status: pre-release.** Everything described here exists and is tested, but there is no
 > signed release yet.
 
+**New here?** Sentinel opens with a short guided tour; Settings → About → *Take the tour again*
+replays it.
+
 ## What it does
 
 - **Storage**: analyzes a drive and shows which folders and files use the space, grouped into
@@ -50,7 +53,9 @@ How this is enforced is written down in [docs/SAFETY_MODEL.md](docs/SAFETY_MODEL
 
 ## Install
 
-There is no public release yet. To build the installer yourself, see
+There is no public release yet. When there is, each release on GitHub carries the installer, a
+portable zip, `SHA256SUMS` and build provenance you can check with
+`gh attestation verify <file> --repo Viraj281105/Sentinel`. To build the installer yourself, see
 [docs/RELEASING.md](docs/RELEASING.md). The installer installs for the current user only, with
 no administrator prompt. It is **not code-signed**, so Windows SmartScreen will warn you the first
 time you run it.
@@ -87,7 +92,19 @@ contents or secrets.
 
 Please report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
 
-## License
+## Contributing
 
-[MIT](LICENSE). The bundled Geist and Geist Mono fonts are under the SIL Open Font License 1.1
+Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License and name
+
+Copyright 2026 Viraj Jadhao. Sentinel is free and open source under the
+[Apache License 2.0](LICENSE): you may use, change and share it, including commercially, as long
+as you keep the copyright and [NOTICE](NOTICE) and say what you changed.
+
+The licence does not cover the **Sentinel name and logo**. A fork or a redistributed build that
+you change must use a different name and icon; see [TRADEMARKS.md](TRADEMARKS.md). Versions
+published before 2026-12-11 were under the MIT License.
+
+The bundled Geist and Geist Mono fonts are under the SIL Open Font License 1.1
 ([Geist](public/licenses/Geist-OFL.txt), [Geist Mono](public/licenses/Geist-Mono-OFL.txt)).

@@ -21,7 +21,8 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     // .claude holds other checkouts of this repository (git worktrees).
-    exclude: [...configDefaults.exclude, ".claude/**"],
+    // scripts/release has its own node:test suite (node --test scripts/release/release.test.mjs).
+    exclude: [...configDefaults.exclude, ".claude/**", "scripts/**"],
     setupFiles: ["./src/test/setup.ts"],
     // styles.test.ts reads the stylesheet as text; without this Vitest hands it an empty one.
     css: { include: [/index\.css/] },

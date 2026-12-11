@@ -68,4 +68,21 @@ describe("Windows installer customisation", () => {
     expect(hookCode).toMatch(/RMDir/);
     expect(hookCode).not.toMatch(/RMDir\s+\/r/i);
   });
+
+  it("finds an install made under the old publisher name, and removes only that bookkeeping key", () => {
+    expect(config.productName).toBe("Sentinel");
+    expect(hookCode).toContain('!define LEGACY_PRODUCTKEY "Software\\Sentinel\\Sentinel"');
+    expect(hookCode).toMatch(/ReadRegStr \$4 SHCTX "\$\{LEGACY_PRODUCTKEY\}" ""/);
+    const deletes = hookCode.split("\n").filter((l) => l.includes("DeleteRegKey"));
+    expect(deletes.map((l) => l.trim())).toEqual([
+      'DeleteRegKey SHCTX "${LEGACY_PRODUCTKEY}"',
+      'DeleteRegKey /ifempty SHCTX "Software\\Sentinel"',
+    ]);
+  });
+
+  it("pre-fills the folder of an install made under the old publisher name", () => {
+    const restore = /Function RestorePreviousInstallLocation\n([\s\S]*?)FunctionEnd/.exec(template)?.[1];
+    expect(restore).toMatch(/ReadRegStr \$4 SHCTX "\$\{MANUPRODUCTKEY\}" ""[\s\S]*ReadRegStr \$4 SHCTX "\$\{LEGACY_PRODUCTKEY\}" ""/);
+    expect(template.match(/; Sentinel:/g)).toHaveLength(2);
+  });
 });

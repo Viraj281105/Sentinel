@@ -43,11 +43,11 @@ export function DriveCard({ drive, action, trend }: { drive: Drive; action?: Rea
   const note = statusText(drive);
   const used = space ? percent(space.usedBytes, space.totalBytes) : 0;
   return (
-    <Card as="article" className="p-5">
-      <header className="mb-4 flex items-start gap-3">
+    <Card as="article" className="p-4">
+      <header className="mb-3 flex items-start gap-3">
         <span
           className={cx(
-            "flex size-10 shrink-0 items-center justify-center rounded-control",
+            "flex size-9 shrink-0 items-center justify-center rounded-control",
             space?.lowSpace ? "bg-warn-soft text-warn" : "bg-accent-soft text-accent",
           )}
         >

@@ -66,7 +66,7 @@ describe("App", () => {
   it("summarizes real drive and safety data on the overview", async () => {
     mockBackend();
     render(<App />);
-    expect(await screen.findByText("30.0 GB")).toBeInTheDocument();
+    expect((await screen.findAllByText("30.0 GB")).length).toBeGreaterThan(0);
     expect(screen.getByText(/free on the Windows drive \(C:\)/)).toBeInTheDocument();
     expect(screen.getByText(/C: is low on space/)).toBeInTheDocument();
     expect(await screen.findByText("−2.00 GB")).toBeInTheDocument();
@@ -75,7 +75,7 @@ describe("App", () => {
 
   it("marks unimplemented pages honestly instead of showing data", async () => {
     // Every page in the sidebar is implemented now, so the placeholder is checked directly.
-    render(<NotImplemented page={{ id: "settings", label: "Future page", icon: Boxes, plannedPhase: 12, summary: "Not built yet." }} />);
+    render(<NotImplemented page={{ id: "settings", group: "settings", label: "Future page", icon: Boxes, plannedPhase: 12, summary: "Not built yet." }} />);
     expect(screen.getByText("Future page")).toBeInTheDocument();
     expect(screen.getByText("Not implemented yet")).toBeInTheDocument();
     expect(screen.getByText(/roadmap phase 12/i)).toBeInTheDocument();
@@ -114,8 +114,10 @@ describe("App", () => {
     mockBackend();
     render(<App />);
     await userEvent.click(screen.getByRole("button", { name: /settings/i }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Safety" }));
     expect(await screen.findByText(String.raw`C:\Windows`)).toBeInTheDocument();
     expect(screen.getByText("Windows system files")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "About" }));
     expect(await screen.findByText(String.raw`C:\logs`)).toBeInTheDocument();
     expect(screen.getByText(String.raw`C:\data\sentinel.db`)).toBeInTheDocument();
   });

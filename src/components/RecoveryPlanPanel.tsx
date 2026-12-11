@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { PlanRunResponse } from "../bindings/PlanRunResponse";
 import type { Risk } from "../bindings/Risk";
 import type { RecoveryPlan } from "../bindings/RecoveryPlan";
-import { formatBytes } from "../lib/format";
+import { formatBytes, percent } from "../lib/format";
 import { describeError, ipc } from "../lib/ipc";
 import { RISK, RISK_TONE } from "../lib/risk";
 import { ConfirmMove } from "./ConfirmMove";
@@ -13,6 +13,7 @@ import {
   Button,
   Callout,
   ErrorNote,
+  Meter,
   Note,
   Panel,
   PathText,
@@ -154,6 +155,12 @@ function PlanView({ r, onMoved }: { r: RecoveryPlan; onMoved: () => void }) {
           ({formatBytes(p.availableBytes)} is available at or below {RISK[p.maxRisk].toLowerCase()}.)
         </span>
       </p>
+      <Meter
+        percent={percent(p.plannedBytes, p.targetBytes)}
+        tone={p.reachesTarget ? "accent" : "warn"}
+        label="Plan towards your goal"
+        valueText={`${formatBytes(p.plannedBytes)} of ${formatBytes(p.targetBytes)}`}
+      />
       {p.notes.map((n) => (
         <Callout key={n} tone="warn" role="note">
           {n}
@@ -208,14 +215,26 @@ function PlanView({ r, onMoved }: { r: RecoveryPlan; onMoved: () => void }) {
       )}
       <div className="border-t border-line pt-4">
         <Subheading>What was looked at</Subheading>
-        <ul className="space-y-0.5 text-xs text-ink-2 wrap-anywhere">
-          {r.considered.map((c) => (
-            <li key={c.source}>
-              {c.name} ({RISK[c.risk].toLowerCase()}): {c.eligibleItems} eligible{" "}
-              {c.eligibleItems === 1 ? "item" : "items"}, {formatBytes(c.eligibleBytes)}
-              {c.note && ` — ${c.note}`}
-            </li>
-          ))}
+        <ul className="space-y-1.5 text-xs text-ink-2 wrap-anywhere">
+          {r.considered.map((c) => {
+            const most = Math.max(...r.considered.map((x) => x.eligibleBytes), 1);
+            return (
+              <li key={c.source} className="grid grid-cols-[minmax(8rem,14rem)_1fr_5rem] items-center gap-3">
+                <span className="truncate" title={c.note ?? undefined}>
+                  {c.name} ({RISK[c.risk].toLowerCase()})
+                </span>
+                <Meter percent={percent(c.eligibleBytes, most)} tone={c.risk === "safe" ? "accent" : "neutral"} className="!h-1.5" />
+                <span className="text-right tabular-nums">
+                  {formatBytes(c.eligibleBytes)}
+                  <span className="sr-only">
+                    {" "}
+                    in {c.eligibleItems} eligible {c.eligibleItems === 1 ? "item" : "items"}
+                  </span>
+                </span>
+                {c.note && <span className="col-span-3 -mt-1 text-ink-3">{c.note}</span>}
+              </li>
+            );
+          })}
         </ul>
         <Note fine className="mt-2">
           Only items that are old enough, not in use, not protected and fully verified are ever offered. Moving them

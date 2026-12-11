@@ -71,6 +71,10 @@ function backend(docker: DockerOverview) {
   });
 }
 
+async function openTab(name: RegExp | string) {
+  await userEvent.click(await screen.findByRole("tab", { name }));
+}
+
 describe("Containers page", () => {
   it("shows Docker and WSL on request, stating what is approximate and what is never touched", async () => {
     backend(running);
@@ -78,13 +82,17 @@ describe("Containers page", () => {
     expect(screen.queryByText(/Images \(/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /Inspect/ }));
 
+    expect(await screen.findByText(/rounded figures Docker prints/)).toBeInTheDocument();
+    expect(screen.getByText(/volumes can hold databases/)).toBeInTheDocument();
+    expect(screen.getByText(/Docker counts ≈ .* as reclaimable/)).toBeInTheDocument();
+
+    await openTab(/Images & volumes/);
     expect(await screen.findByText("Images (2)")).toBeInTheDocument();
     expect(screen.getAllByText("app:latest")).toHaveLength(2); // the image and the container using it
     expect(screen.getByText("<untagged>")).toBeInTheDocument();
-    expect(screen.getByText(/rounded figures Docker prints/)).toBeInTheDocument();
-    expect(screen.getByText(/volumes can hold databases/)).toBeInTheDocument();
     expect(screen.getByText(/Compose: shop · no container uses it/)).toBeInTheDocument();
-    expect(screen.getByText(/Docker counts ≈ .* as reclaimable/)).toBeInTheDocument();
+
+    await openTab(/Cleanup preview/);
 
     // Preview: Docker's own figure leads, the command is shown but never run.
     expect(screen.getByText(/only a preview built from what Docker reported/)).toBeInTheDocument();
@@ -95,6 +103,7 @@ describe("Containers page", () => {
     expect(screen.getByText(/High risk/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /prune|remove|delete|clean/i })).not.toBeInTheDocument();
 
+    await openTab(/WSL/);
     expect(screen.getByText("docker-desktop")).toBeInTheDocument();
     expect(screen.getByText("Ubuntu (default)")).toBeInTheDocument();
     expect(screen.getByText(/never offers to delete or shrink/)).toBeInTheDocument();
@@ -106,6 +115,7 @@ describe("Containers page", () => {
     await userEvent.click(screen.getByRole("button", { name: /Inspect/ }));
     expect(await screen.findByText(/engine is not running/)).toBeInTheDocument();
     expect(screen.getByText(/does not start Docker/)).toBeInTheDocument();
+    await openTab(/WSL/);
     expect(screen.getByText("docker-desktop")).toBeInTheDocument(); // WSL still listed
   });
 
