@@ -285,7 +285,7 @@ fn upgrades_a_version_1_database_in_place() {
     {
         let conn = rusqlite::Connection::open(&path).unwrap();
         conn.execute_batch(
-            "DROP TABLE plugins; DROP TABLE settings; DROP TABLE project_searches; DROP TABLE audit_log; DROP TABLE scan_categories;
+            "DROP TABLE approved_cache_roots; DROP TABLE plugins; DROP TABLE settings; DROP TABLE project_searches; DROP TABLE audit_log; DROP TABLE scan_categories;
              ALTER TABLE scan_nodes DROP COLUMN newest_ms;
              ALTER TABLE scan_largest_files DROP COLUMN modified_ms;
              PRAGMA user_version = 1;",
