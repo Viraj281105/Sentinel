@@ -9,7 +9,10 @@ release's notes from its own section below, so write the section before tagging.
 
 ## [Unreleased]
 
-The first public release. Everything below is new since the project started.
+## [0.1.0-beta.1] - 2026-12-12
+
+The first public pre-release. Everything below is new since the project started. It is a beta:
+the installer is not code-signed yet, so Windows SmartScreen will warn on first run.
 
 ### Added
 - **Storage**: analyze a drive and see what uses it by category, folder and file, what grew
