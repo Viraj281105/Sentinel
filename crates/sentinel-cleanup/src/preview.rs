@@ -156,7 +156,10 @@ impl Measure {
         }
         if let Ok(id) = sentinel_scanner::dirent::file_identity(path) {
             if id.links > 1 {
-                let e = self.shared.entry((id.volume_serial, id.index)).or_insert((allocated, id.links, 0));
+                let e = self
+                    .shared
+                    .entry((id.volume_serial, id.index))
+                    .or_insert((allocated, id.links, 0));
                 e.2 += 1;
             }
         }
@@ -388,8 +391,10 @@ pub fn preview(
     }
     items.sort_by(|a, b| b.bytes.cmp(&a.bytes).then_with(|| a.path.cmp(&b.path)));
     let eligible = items.iter().filter(|i| i.decision == Decision::Eligible);
-    let (eligible_bytes, eligible_files, eligible_items) =
-        eligible.fold((0, 0, 0), |(b, f, n), i| (b + i.freeable_bytes, f + i.files, n + 1));
+    let (eligible_bytes, eligible_files, eligible_items) = eligible
+        .fold((0, 0, 0), |(b, f, n), i| {
+            (b + i.freeable_bytes, f + i.files, n + 1)
+        });
     let incomplete = cancel.load(Ordering::Relaxed) || ctx.out_of_budget;
     tracing::info!(
         provider = info.id,

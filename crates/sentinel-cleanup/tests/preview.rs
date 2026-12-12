@@ -413,11 +413,19 @@ fn two_links_inside_item_count_once() {
     put(&root.join("pair").join("a"), 100_000, 30);
     hard_link(&root.join("pair").join("b"), &root.join("pair").join("a"));
     age(&root.join("pair"), 30);
-    let f = Fixture { dir: d, root: root.clone(), outside: PathBuf::new() };
+    let f = Fixture {
+        dir: d,
+        root: root.clone(),
+        outside: PathBuf::new(),
+    };
     let p = run(&f, &Policy::new(ProtectedSet::new()));
     let i = item(&p, "pair");
     assert_eq!(i.files, 2);
-    assert!(i.bytes >= 200_000, "bytes is what is inside, names counted separately: {}", i.bytes);
+    assert!(
+        i.bytes >= 200_000,
+        "bytes is what is inside, names counted separately: {}",
+        i.bytes
+    );
     assert!(
         i.freeable_bytes >= 100_000 && i.freeable_bytes < 140_000,
         "the shared data frees once: {}",
@@ -437,7 +445,11 @@ fn file_with_link_outside_item_counts_zero() {
     hard_link(&root.join("cache").join("shared.bin"), &keep);
     put(&root.join("cache").join("own.bin"), 50_000, 30);
     age(&root.join("cache"), 30);
-    let f = Fixture { dir: d, root: root.clone(), outside: PathBuf::new() };
+    let f = Fixture {
+        dir: d,
+        root: root.clone(),
+        outside: PathBuf::new(),
+    };
     let p = run(&f, &Policy::new(ProtectedSet::new()));
     let i = item(&p, "cache");
     assert!(i.bytes >= 150_000);
@@ -454,7 +466,11 @@ fn unlinked_files_are_unchanged() {
     let root = d.path().join("temp");
     put(&root.join("plain").join("a"), 40_000, 30);
     age(&root.join("plain"), 30);
-    let f = Fixture { dir: d, root, outside: PathBuf::new() };
+    let f = Fixture {
+        dir: d,
+        root,
+        outside: PathBuf::new(),
+    };
     let p = run(&f, &Policy::new(ProtectedSet::new()));
     let i = item(&p, "plain");
     assert_eq!(i.bytes, i.freeable_bytes);

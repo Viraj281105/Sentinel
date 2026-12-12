@@ -60,7 +60,8 @@ export function DeleteResult({ result }: { result: DeleteRunResponse }) {
 }
 
 export function RunResult({ result }: { result: CleanupRunResponse }) {
-  const entries = result.manifest.entries;
+  // Items on other drives are moved by their own operation; they are counted together here.
+  const entries = [result.manifest, ...result.otherOperations].flatMap((m) => m.entries);
   const moved = entries.filter((e) => e.status.state === "quarantined");
   const left = entries.filter((e) => e.status.state !== "quarantined");
   const bytes = moved.reduce((s, e) => s + e.bytes, 0);

@@ -874,7 +874,8 @@ mod tests {
 
         // Running it uses the normal quarantine: moved, not deleted, and audited.
         let qdir = tempfile::tempdir().unwrap();
-        let q = Quarantine::at(qdir.path().join("q"));
+        let q =
+            sentinel_quarantine::set::QuarantineSet::single(Quarantine::at(qdir.path().join("q")));
         let approved = [ApprovedItem {
             source: e.source.clone(),
             path: e.path.clone(),

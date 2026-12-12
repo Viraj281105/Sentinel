@@ -46,6 +46,8 @@ const preview: Preview = {
 
 const manifest: Manifest = {
   version: 1,
+  volume: "c:",
+  seal: null,
   operationId: "op-run",
   provider: "user-temp",
   user: "u",
@@ -76,7 +78,7 @@ function mockBackend(opts: { failPreview?: boolean; restoreRefused?: boolean } =
         return { preview, operationId: "op-1", auditSeq: 42 };
       case "cleanup_run": {
         contents = { ...contents, operations: [manifest] };
-        const res: CleanupRunResponse = { operationId: "op-run", manifest, freeGainedBytes: 0 };
+        const res: CleanupRunResponse = { operationId: "op-run", manifest, freeGainedBytes: 0, otherOperations: [] };
         return res;
       }
       case "quarantine_contents":

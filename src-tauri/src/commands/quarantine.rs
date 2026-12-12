@@ -5,6 +5,7 @@
 
 use sentinel_cleanup::CleanupProvider;
 use sentinel_cleanup::providers::ProjectArtifacts;
+use sentinel_quarantine::set::QuarantineSet;
 use sentinel_quarantine::{Context, Manifest, ManifestEntry, Quarantine, QuarantineError};
 use sentinel_safety::Policy;
 use serde::Serialize;
@@ -29,7 +30,7 @@ impl From<QuarantineError> for CommandError {
     }
 }
 
-pub(crate) fn quarantine(state: &AppState) -> Result<Quarantine, CommandError> {
+pub(crate) fn quarantine(state: &AppState) -> Result<QuarantineSet, CommandError> {
     state.quarantine.clone().ok_or_else(|| {
         CommandError::new(
             ErrorKind::System,
@@ -48,6 +49,9 @@ fn db_sink(db: &Db) -> impl FnMut(sentinel_store::NewAuditRecord) -> Result<i64,
 pub struct CleanupRunResponse {
     pub operation_id: String,
     pub manifest: Manifest,
+    /// Items on other drives are moved by their own operation, into that drive's quarantine.
+    /// Their records are here; the first drive's is `manifest`.
+    pub other_operations: Vec<Manifest>,
     /// Change in free space on the drives involved, measured before and after the run.
     /// Quarantine is a move, so this is normally about zero; it is not the size of what moved.
     #[ts(type = "number | null")]
@@ -96,7 +100,7 @@ impl GainMeter {
 }
 
 fn run(
-    q: &Quarantine,
+    q: &QuarantineSet,
     policy: &Policy,
     db: &Db,
     user: &str,
@@ -123,7 +127,7 @@ fn run(
 }
 
 pub(crate) fn run_with(
-    q: &Quarantine,
+    q: &QuarantineSet,
     policy: &Policy,
     db: &Db,
     user: &str,
@@ -131,16 +135,47 @@ pub(crate) fn run_with(
     approved: &[String],
 ) -> Result<CleanupRunResponse, CommandError> {
     let paths: Vec<std::path::PathBuf> = approved.iter().map(std::path::PathBuf::from).collect();
-    let operation_id = audit::new_operation_id();
-    let ctx = Context {
-        operation_id: &operation_id,
-        user,
-        now_ms: now_ms(),
-    };
-    let manifest = q.quarantine(policy, provider, &paths, &ctx, &mut db_sink(db))?;
+    // One operation per drive: a move is a rename and cannot cross drives.
+    let mut groups: Vec<(Quarantine, Vec<std::path::PathBuf>)> = Vec::new();
+    for p in paths {
+        let Some(target) = q.for_path(&p) else {
+            return Err(CommandError::new(
+                ErrorKind::System,
+                format!(
+                    "There is no quarantine folder for {}, so it was not moved.",
+                    p.display()
+                ),
+            ));
+        };
+        match groups.iter_mut().find(|(g, _)| g.root() == target.root()) {
+            Some((_, list)) => list.push(p),
+            None => groups.push((target, vec![p])),
+        }
+    }
+    let mut done: Vec<(String, Manifest)> = Vec::new();
+    for (target, list) in groups {
+        let operation_id = audit::new_operation_id();
+        let ctx = Context {
+            operation_id: &operation_id,
+            user,
+            now_ms: now_ms(),
+        };
+        match target.quarantine(policy, provider, &list, &ctx, &mut db_sink(db)) {
+            Ok(manifest) => done.push((operation_id, manifest)),
+            // What an earlier drive already moved is recorded and restorable, so report
+            // that rather than hide it behind this drive's error.
+            Err(e) if done.is_empty() => return Err(e.into()),
+            Err(e) => tracing::warn!(error = %e, "one drive's part of a cleanup failed"),
+        }
+    }
+    let mut done = done.into_iter();
+    let (operation_id, manifest) = done
+        .next()
+        .ok_or_else(|| CommandError::new(ErrorKind::InvalidInput, "There was nothing to move."))?;
     Ok(CleanupRunResponse {
         operation_id,
         manifest,
+        other_operations: done.map(|(_, m)| m).collect(),
         free_gained_bytes: None,
     })
 }
@@ -226,10 +261,25 @@ pub struct QuarantineContents {
 pub(crate) fn quarantine_contents(
     state: State<'_, AppState>,
 ) -> Result<QuarantineContents, CommandError> {
-    let q = quarantine(&state)?;
-    let (operations, problems) = q.operations()?;
+    let set = quarantine(&state)?;
+    let mut operations = Vec::new();
+    let mut problems = Vec::new();
+    for q in set.existing() {
+        match q.operations() {
+            Ok((ops, probs)) => {
+                operations.extend(ops);
+                problems.extend(probs);
+            }
+            Err(e) => problems.push(format!("{}: {e}", q.root().display())),
+        }
+    }
+    operations.sort_by(|a, b| b.created_at_ms.cmp(&a.created_at_ms));
+    let root = set
+        .profile()
+        .map(|q| q.root().display().to_string())
+        .unwrap_or_default();
     Ok(QuarantineContents {
-        root: q.root().display().to_string(),
+        root,
         operations,
         problems,
     })
@@ -242,9 +292,15 @@ pub(crate) async fn quarantine_restore(
     operation_id: String,
     index: u32,
 ) -> Result<ManifestEntry, CommandError> {
-    let q = quarantine(&state)?;
+    let set = quarantine(&state)?;
     let (policy, db, user) = (state.policy.clone(), state.db.clone(), state.user.clone());
     tauri::async_runtime::spawn_blocking(move || {
+        let q = set.holding(&operation_id).ok_or_else(|| {
+            CommandError::new(
+                ErrorKind::NotFound,
+                "That cleanup is no longer in quarantine.",
+            )
+        })?;
         let op = audit::new_operation_id();
         let ctx = Context {
             operation_id: &op,
@@ -259,7 +315,7 @@ pub(crate) async fn quarantine_restore(
 }
 
 /// Remove expired quarantine operations. Runs once in the background at startup.
-pub(crate) fn purge_expired_in_background(q: Quarantine, db: Db, user: String) {
+pub(crate) fn purge_expired_in_background(set: QuarantineSet, db: Db, user: String) {
     let spawned = std::thread::Builder::new()
         .name("sentinel-quarantine-purge".into())
         .spawn(move || {
@@ -269,15 +325,18 @@ pub(crate) fn purge_expired_in_background(q: Quarantine, db: Db, user: String) {
                 user: &user,
                 now_ms: now_ms(),
             };
-            match q.purge_expired(&ctx, &mut db_sink(&db)) {
-                Ok(r) => tracing::info!(
-                    operations = r.operations_purged,
-                    entries = r.entries_purged,
-                    bytes = r.bytes_purged,
-                    errors = r.errors.len(),
-                    "expired quarantine purged"
-                ),
-                Err(e) => tracing::error!(error = %e, "quarantine purge failed"),
+            for q in set.existing() {
+                match q.purge_expired(&ctx, &mut db_sink(&db)) {
+                    Ok(r) => tracing::info!(
+                        root = %q.root().display(),
+                        operations = r.operations_purged,
+                        entries = r.entries_purged,
+                        bytes = r.bytes_purged,
+                        errors = r.errors.len(),
+                        "expired quarantine purged"
+                    ),
+                    Err(e) => tracing::error!(error = %e, "quarantine purge failed"),
+                }
             }
         });
     if let Err(e) = spawned {
@@ -294,7 +353,8 @@ mod tests {
     #[test]
     fn rejects_empty_oversized_and_unknown_requests_before_touching_anything() {
         let dir = tempfile::tempdir().unwrap();
-        let q = Quarantine::at(dir.path().join("q"));
+        let q =
+            sentinel_quarantine::set::QuarantineSet::single(Quarantine::at(dir.path().join("q")));
         let db = Db::in_memory();
         let policy = Policy::new(sentinel_safety::ProtectedSet::new());
         let err = run(&q, &policy, &db, "t", "user-temp", &[]).unwrap_err();
@@ -315,7 +375,8 @@ mod tests {
     #[test]
     fn records_started_and_outcome_for_a_run_that_moves_nothing() {
         let dir = tempfile::tempdir().unwrap();
-        let q = Quarantine::at(dir.path().join("q"));
+        let q =
+            sentinel_quarantine::set::QuarantineSet::single(Quarantine::at(dir.path().join("q")));
         let db = Db::in_memory();
         let policy = Policy::new(sentinel_safety::ProtectedSet::new());
         // Not inside the user-temp provider's folder: skipped, never touched.

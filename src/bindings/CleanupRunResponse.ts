@@ -3,6 +3,11 @@ import type { Manifest } from "./Manifest";
 
 export type CleanupRunResponse = { operationId: string, manifest: Manifest, 
 /**
+ * Items on other drives are moved by their own operation, into that drive's quarantine.
+ * Their records are here; the first drive's is `manifest`.
+ */
+otherOperations: Array<Manifest>, 
+/**
  * Change in free space on the drives involved, measured before and after the run.
  * Quarantine is a move, so this is normally about zero; it is not the size of what moved.
  */

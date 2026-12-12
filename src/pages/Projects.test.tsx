@@ -186,6 +186,7 @@ describe("inactive project cleanup", () => {
           return {
             operationId: "op-r",
             freeGainedBytes: 0,
+            otherOperations: [],
             manifest: {
               version: 1,
               operationId: "op-r",

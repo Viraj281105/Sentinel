@@ -53,9 +53,12 @@ const ran: PlanRunResponse = {
       deleted: null,
       run: {
         freeGainedBytes: 0,
+        otherOperations: [],
         operationId: "op-1",
         manifest: {
           version: 1,
+          volume: "c:",
+          seal: null,
           operationId: "op-1",
           provider: "user-temp",
           user: "x",

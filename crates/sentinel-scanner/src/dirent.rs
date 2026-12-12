@@ -188,7 +188,9 @@ pub struct FileIdentity {
 /// Read a file's volume, index and link count without following a link. Opens for attribute
 /// reads only, so it does not block other programs.
 pub fn file_identity(path: &Path) -> io::Result<FileIdentity> {
-    use windows::Win32::Storage::FileSystem::{BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle};
+    use windows::Win32::Storage::FileSystem::{
+        BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle,
+    };
     let file = OpenOptions::new()
         .access_mode(0x0080) // FILE_READ_ATTRIBUTES
         .share_mode(FILE_SHARE_ALL)

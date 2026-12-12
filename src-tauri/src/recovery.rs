@@ -12,7 +12,7 @@ use sentinel_cleanup::providers::ProjectArtifacts;
 use sentinel_cleanup::{
     Candidate, CleanupProvider, Plan, PreviewLimits, Risk, candidates_from_preview, plan, preview,
 };
-use sentinel_quarantine::Quarantine;
+use sentinel_quarantine::set::QuarantineSet;
 use sentinel_safety::Policy;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -199,7 +199,7 @@ const CARGO_SOURCE: &str = "cargo-incremental";
 /// same executor the Cleanup page uses. The executor re-assesses every item immediately
 /// before moving it, so a stale plan, or an item that changed, is left in place.
 pub(crate) fn execute(
-    q: &Quarantine,
+    q: &QuarantineSet,
     policy: &Policy,
     db: &Db,
     user: &str,
@@ -374,7 +374,7 @@ mod tests {
 
     fn run_plan(
         dir: &tempfile::TempDir,
-        q: &Quarantine,
+        q: &QuarantineSet,
         db: &Db,
         now: i64,
         approved: &[ApprovedItem],
@@ -404,7 +404,7 @@ mod tests {
     fn running_a_plan_moves_only_the_approved_eligible_items_into_quarantine_and_audits_it() {
         let (dir, now) = temp_with(&[("old.tmp", 200_000, 30), ("recent.tmp", 50_000, 0)]);
         let qdir = tempfile::tempdir().unwrap();
-        let q = Quarantine::at(qdir.path().join("q"));
+        let q = QuarantineSet::single(sentinel_quarantine::Quarantine::at(qdir.path().join("q")));
         let db = Db::in_memory();
         let policy = Policy::new(ProtectedSet::new());
         let r = build(&policy, &providers(&dir), &[], 90, now, 100_000, Risk::Safe).unwrap();
@@ -445,7 +445,7 @@ mod tests {
         // Both were old when planned; one was touched before the plan was run.
         let (dir, now) = temp_with(&[("touched.tmp", 200_000, 30), ("untouched.tmp", 200_000, 30)]);
         let qdir = tempfile::tempdir().unwrap();
-        let q = Quarantine::at(qdir.path().join("q"));
+        let q = QuarantineSet::single(sentinel_quarantine::Quarantine::at(qdir.path().join("q")));
         let db = Db::in_memory();
         // Approved paths come from a preview, which spells them canonically; so do these (a
         // runner's temp folder can be spelled with short names).
@@ -478,7 +478,7 @@ mod tests {
     fn unknown_sources_projects_not_provided_and_uncleanable_kinds_move_nothing() {
         let (dir, now) = temp_with(&[("old.tmp", 1_000, 30)]);
         let qdir = tempfile::tempdir().unwrap();
-        let q = Quarantine::at(qdir.path().join("q"));
+        let q = QuarantineSet::single(sentinel_quarantine::Quarantine::at(qdir.path().join("q")));
         let db = Db::in_memory();
         let target = dir.path().join("old.tmp");
         let out = run_plan(
@@ -507,7 +507,7 @@ mod tests {
     fn empty_and_oversized_approvals_are_refused() {
         let (dir, now) = temp_with(&[]);
         let qdir = tempfile::tempdir().unwrap();
-        let q = Quarantine::at(qdir.path().join("q"));
+        let q = QuarantineSet::single(sentinel_quarantine::Quarantine::at(qdir.path().join("q")));
         let db = Db::in_memory();
         assert_eq!(
             run_plan(&dir, &q, &db, now, &[]).unwrap_err().kind,

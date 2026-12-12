@@ -53,6 +53,8 @@ const quarantine: QuarantineContents = {
   operations: [
     {
       version: 1,
+      volume: "c:",
+      seal: null,
       operationId: "op",
       provider: "npm-cache",
       user: "u",

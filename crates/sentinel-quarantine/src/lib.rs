@@ -20,7 +20,10 @@
 //! user and on the same volume as the user's TEMP folder. Items on other volumes are
 //! refused until a per-volume location with an owner-only ACL is designed.
 
+pub mod acl;
 mod rename;
+pub mod seal;
+pub mod set;
 
 use std::fs;
 use std::io;
@@ -109,6 +112,12 @@ pub struct ManifestEntry {
 pub struct Manifest {
     pub version: u32,
     pub operation_id: String,
+    /// The drive this quarantine folder is on (for example `d:`); empty in older manifests.
+    #[serde(default)]
+    pub volume: String,
+    /// Keyed hash over what a restore relies on, set when the quarantine has a seal key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seal: Option<String>,
     pub provider: String,
     pub user: String,
     #[ts(type = "number")]
@@ -140,6 +149,10 @@ pub struct PurgeReport {
 #[derive(Debug, Clone)]
 pub struct Quarantine {
     root: PathBuf,
+    /// A folder at the root of a drive: created owner-only and checked before every use.
+    secured: bool,
+    /// Key for sealing manifests; see [`seal::seal`].
+    seal_key: Option<Vec<u8>>,
 }
 
 fn drive_of(p: &Path) -> Option<String> {
@@ -174,7 +187,28 @@ impl Quarantine {
 
     /// A quarantine at an explicit location. For tests and fixtures.
     pub fn at(root: PathBuf) -> Self {
-        Self { root }
+        Self {
+            root,
+            secured: false,
+            seal_key: None,
+        }
+    }
+
+    /// A quarantine on the drive `volume_root` (for example `D:\`), in a folder named for the
+    /// person (`tag`). The folder is created with an access list for that person only, and an
+    /// existing one is used only if its owner and access list check out. Manifests are sealed
+    /// with `seal_key`.
+    pub fn for_volume(volume_root: &Path, tag: &str, seal_key: Vec<u8>) -> Self {
+        Self {
+            root: volume_root.join(format!("{DIR_NAME}-{tag}")),
+            secured: true,
+            seal_key: Some(seal_key),
+        }
+    }
+
+    /// The drive this quarantine is on, lower case (`d:`).
+    pub fn volume(&self) -> Option<String> {
+        drive_of(&self.root)
     }
 
     pub fn root(&self) -> &Path {
@@ -189,7 +223,11 @@ impl Quarantine {
     /// spelled with 8.3 short names (e.g. `C:\Users\RUNNER~1\...`) differs from its
     /// canonical form without involving any link.
     fn ensure_root(&self) -> Result<PathBuf, QuarantineError> {
-        fs::create_dir_all(&self.root).map_err(io_err(&self.root))?;
+        if self.secured {
+            self.ensure_secured_root()?;
+        } else {
+            fs::create_dir_all(&self.root).map_err(io_err(&self.root))?;
+        }
         for dir in [Some(self.root.as_path()), self.root.parent()]
             .into_iter()
             .flatten()
@@ -207,6 +245,28 @@ impl Quarantine {
         Ok(canon.as_path().to_path_buf())
     }
 
+    /// Create a drive-root quarantine owner-only, or check an existing one is exactly that.
+    fn ensure_secured_root(&self) -> Result<(), QuarantineError> {
+        match fs::symlink_metadata(&self.root) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                acl::create_owner_only(&self.root).map_err(|e| {
+                    QuarantineError::UnsafeLocation(format!(
+                        "the quarantine folder {} could not be created: {e}",
+                        self.root.display()
+                    ))
+                })?;
+            }
+            Err(e) => return Err(io_err(&self.root)(e)),
+            Ok(_) => {}
+        }
+        acl::verify_owner_only(&self.root).map_err(|why| {
+            QuarantineError::UnsafeLocation(format!(
+                "{} was not used because {why}",
+                self.root.display()
+            ))
+        })
+    }
+
     fn operation_dir(&self, operation_id: &str) -> Result<PathBuf, QuarantineError> {
         if !valid_operation_id(operation_id) {
             return Err(QuarantineError::NotFound(operation_id.to_owned()));
@@ -221,11 +281,19 @@ impl Quarantine {
     /// Entries still marked `Pending` whose item is nevertheless present were moved just
     /// before a crash could update the record; they are reported as quarantined so they can
     /// be restored and eventually purged instead of being stranded.
-    fn read_manifest(dir: &Path) -> Result<Manifest, QuarantineError> {
+    fn read_manifest(&self, dir: &Path) -> Result<Manifest, QuarantineError> {
         let path = dir.join(MANIFEST);
         let text = fs::read_to_string(&path).map_err(io_err(&path))?;
         let mut m: Manifest = serde_json::from_str(&text)
             .map_err(|e| QuarantineError::BadManifest(format!("{}: {e}", path.display())))?;
+        if let Some(key) = &self.seal_key {
+            if !seal::verify(key, &m) {
+                return Err(QuarantineError::BadManifest(format!(
+                    "{} does not match its seal, so it was not used",
+                    path.display()
+                )));
+            }
+        }
         if m.version != MANIFEST_VERSION {
             return Err(QuarantineError::BadManifest(format!(
                 "unsupported manifest version {}",
@@ -254,8 +322,17 @@ impl Quarantine {
     }
 
     /// Write the manifest atomically (temporary file, then replace).
-    fn write_manifest(dir: &Path, m: &Manifest) -> Result<(), QuarantineError> {
+    fn write_manifest(&self, dir: &Path, m: &Manifest) -> Result<(), QuarantineError> {
         let tmp = dir.join("manifest.json.tmp");
+        let mut sealed;
+        let m = match &self.seal_key {
+            Some(key) => {
+                sealed = m.clone();
+                sealed.seal = Some(seal::seal(key, m));
+                &sealed
+            }
+            None => m,
+        };
         let text = serde_json::to_vec_pretty(m)
             .map_err(|e| QuarantineError::BadManifest(e.to_string()))?;
         fs::write(&tmp, text).map_err(io_err(&tmp))?;
@@ -368,6 +445,8 @@ impl Quarantine {
         let mut manifest = Manifest {
             version: MANIFEST_VERSION,
             operation_id: ctx.operation_id.to_owned(),
+            volume: drive_of(&root).unwrap_or_default(),
+            seal: None,
             provider: info.id.to_owned(),
             user: ctx.user.to_owned(),
             created_at_ms: ctx.now_ms,
@@ -385,7 +464,7 @@ impl Quarantine {
                 })
                 .collect(),
         };
-        Self::write_manifest(&op_dir, &manifest)?;
+        self.write_manifest(&op_dir, &manifest)?;
 
         let provider_roots: Vec<PathBuf> = provider
             .roots()
@@ -425,7 +504,7 @@ impl Quarantine {
                 }
             };
             manifest.entries[i].status = status;
-            Self::write_manifest(&op_dir, &manifest)?;
+            self.write_manifest(&op_dir, &manifest)?;
         }
 
         let any_moved = manifest
@@ -538,7 +617,7 @@ impl Quarantine {
             if !md.is_dir() || is_reparse(&md) {
                 continue;
             }
-            match Self::read_manifest(&e.path()) {
+            match self.read_manifest(&e.path()) {
                 Ok(m) => ops.push(m),
                 Err(err) => problems.push(err.to_string()),
             }
@@ -558,7 +637,7 @@ impl Quarantine {
         audit: &mut AuditSink<'_>,
     ) -> Result<ManifestEntry, QuarantineError> {
         let op_dir = self.operation_dir(operation_id)?;
-        let mut manifest = Self::read_manifest(&op_dir)?;
+        let mut manifest = self.read_manifest(&op_dir)?;
         let pos = manifest
             .entries
             .iter()
@@ -615,7 +694,7 @@ impl Quarantine {
         });
         let outcome = if result.is_ok() {
             manifest.entries[pos].status = EntryStatus::Restored;
-            Self::write_manifest(&op_dir, &manifest)?;
+            self.write_manifest(&op_dir, &manifest)?;
             Outcome::Succeeded
         } else {
             Outcome::Failed
@@ -711,7 +790,7 @@ impl Quarantine {
                     errors.push(format!("{}: {e}", op_dir.display()));
                 }
             } else {
-                Self::write_manifest(&op_dir, &m)?;
+                self.write_manifest(&op_dir, &m)?;
             }
             let purged = m
                 .entries

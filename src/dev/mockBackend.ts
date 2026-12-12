@@ -211,6 +211,8 @@ const quarantine: QuarantineContents = {
   operations: [
     {
       version: 1,
+      volume: "c:",
+      seal: null,
       operationId: "op-temp-1",
       provider: "temp",
       user: "dev",
@@ -511,13 +513,14 @@ export function installMockBackend() {
           return preview("temp");
         case "cleanup_run":
         case "project_cleanup_run":
-          return { operationId: "op-run", manifest: firstOp, freeGainedBytes: 0 };
+          return { operationId: "op-run", manifest: firstOp, freeGainedBytes: 0, otherOperations: [] };
         case "cleanup_delete_run":
         case "project_delete_run":
           return {
             operationId: "op-del",
             report: { deleted: [], skipped: [], bytesDeleted: 0 },
             freeGainedBytes: 0,
+            otherOperations: [],
           };
         case "audit_log":
           return a.before ? [] : audit;
