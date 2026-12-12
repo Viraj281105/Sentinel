@@ -9,6 +9,18 @@ release's notes from its own section below, so write the section before tagging.
 
 ## [Unreleased]
 
+### Added
+- **Delete now** for output a tool regenerates (node_modules, build output, npm, Yarn and pip caches, idle Rust incremental caches), after typing DELETE. The result states the free space actually gained, measured on the drive.
+- **Idle Rust build caches**: Cargo incremental caches that nothing has written to for your idle period are offered even while the project is in use, and skipped while a build is running.
+- **Idle period setting** (Settings, Cleanup): how long build output must be unchanged, 7 to 365 days.
+- **Caches in other folders**: a variable that moves the npm, Yarn or pip cache is only a suggestion until you approve that folder.
+- **Quarantine on every drive**: items on a second drive are moved to an owner-only folder on that drive instead of being skipped.
+- **Delete from quarantine** and an hourly purge while Sentinel runs. Deleting is paused if the clock reads earlier than before.
+
+### Changed
+- Sizes that include hard links now count shared data once, and zero if another name outside the item keeps it.
+- Wording no longer promises that moving frees space: it frees none until deleted.
+
 ## [0.1.0-beta.1] - 2026-12-12
 
 The first public pre-release. Everything below is new since the project started. It is a beta:

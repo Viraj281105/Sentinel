@@ -17,8 +17,10 @@ replays it.
   and so on). Anything it cannot explain stays "Not classified"; it does not guess. It keeps
   history, so it can tell you what grew since last time and where.
 - **Cleanup**: shows exactly what a cleanup would remove and why, then moves approved items to a
-  private **quarantine** folder where you can restore them for 14 days. Nothing is deleted
-  immediately.
+  private **quarantine** folder on the same drive where you can restore them for 14 days. Output a
+  tool regenerates (node_modules, build output, package caches, idle Rust incremental caches)
+  can also be deleted at once after you type DELETE; the result reports the free space actually
+  gained. Everything else is only ever moved to quarantine.
 - **Free up space**: tell it how much you want back and the highest risk you accept; it proposes
   items, safest first, with a reason for each. Nothing moves until you confirm the full list.
 - **Projects, Software, Dependencies, Containers**: read-only views of your development
@@ -83,7 +85,7 @@ and the plan in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 - Database (analyses, history, settings, audit log): `%LOCALAPPDATA%\dev.sentinel.app\sentinel.db`
 - Logs: `%LOCALAPPDATA%\dev.sentinel.app\logs`
-- Quarantine: `%LOCALAPPDATA%\Sentinel\.sentinel-quarantine`
+- Quarantine: `%LOCALAPPDATA%\Sentinel\.sentinel-quarantine` on the profile drive; on every other drive an owner-only `.sentinel-quarantine-<id>` folder at the drive root
 
 The database holds folder names, the paths of the largest files, sizes and dates. Never file
 contents or secrets.

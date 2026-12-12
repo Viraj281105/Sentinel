@@ -67,3 +67,23 @@ Each fix has a test that fails on the old code (verified by reverting the fix) a
 The elevation helper (it does not exist), plugins (design only), the AI path (since
 removed, ADR 0001), and the Tauri webview configuration beyond reading `tauri.conf.json` (strict
 CSP, no remote content, capabilities limited to the core defaults and opening the folder picker).
+
+---
+
+# Phase 1 addendum: immediate deletion, per-drive quarantine, cache roots
+
+Reviewed 2026-12-12 by reading the diff and exercising it with tests on scratch folders. This is the author's own review, not an independent audit, and none of it has run on a second machine.
+
+| Property | Where | Result |
+|---|---|---|
+| Delete refuses non-rebuildable and plugin cleanup types before the audit record and before touching anything | `delete_now` | Holds. Tested |
+| Audit `Started` first; failure stops the run; a failed outcome record is logged, not hidden | `delete_now` | Holds. Tested both ways |
+| A junction inside an item is removed as a link, never followed | `remove_dir_all` | Holds by the standard library's behaviour. The test passes but cannot fail by changing our code, so it is evidence of behaviour, not of our check |
+| Recent, unknown and in-use items are skipped | `assess`, `open_verified` | Holds. Tested |
+| A partly removed folder is reported as stopped, not as deleted | `delete_one` | Holds. Its bytes are not counted |
+| Owner-only folder creation and verification | `acl.rs` | Holds on real folders. An unrecognised entry kind is refused (found and fixed during this review: the first version treated only entries starting with `A` as grants) |
+| Seal covers what a restore uses and compares without early exit | `seal.rs` | Holds. HMAC checked against the RFC 4231 vector |
+| A relocated cache needs approval of the exact suggested path and is validated again at every use | `cache_roots.rs` (both crates) | Holds. A path that was never suggested is refused |
+| The seal key is not exposed by any command | settings table | Holds: no command lists settings |
+
+**Open:** the seal and access list do not stop a program running as the same person; a clock set forward is not detected; no drive-root quarantine was tested on a second physical or virtual volume (the tests use a scratch folder in place of the drive root).

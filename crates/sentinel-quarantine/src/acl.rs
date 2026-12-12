@@ -203,8 +203,10 @@ pub fn check_sddl(sddl: &str, me: &str) -> Result<(), AclProblem> {
         if parts.len() < 6 {
             return Err(AclProblem::Unreadable(format!("unexpected entry {ace}")));
         }
-        // Only entries that allow access matter; a deny entry can only narrow it.
-        if !parts[0].starts_with('A') {
+        // Only a plain deny entry is known to narrow access. Any other kind of entry (allow,
+        // object, audit, conditional) is read as a grant, so an unfamiliar one is refused rather
+        // than passed.
+        if parts[0] == "D" {
             continue;
         }
         let who = match parts[5] {
@@ -248,6 +250,14 @@ mod tests {
                 matches!(check_sddl(&s, ME), Err(AclProblem::ExtraAccess(_))),
                 "{who}"
             );
+        }
+    }
+
+    #[test]
+    fn unfamiliar_entry_kinds_are_refused_not_passed() {
+        for kind in ["OA", "XA", "AU", "ZA"] {
+            let s = format!("D:P(A;OICI;FA;;;{ME})({kind};OICI;FA;;;BU)");
+            assert!(check_sddl(&s, ME).is_err(), "{kind}");
         }
     }
 
