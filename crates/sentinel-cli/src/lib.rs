@@ -76,7 +76,7 @@ fn open(db: Option<PathBuf>, err: &mut dyn Write) -> Result<Store, Exit> {
         let _ = writeln!(err, "There is no Sentinel database at {}.", path.display());
         return Err(Exit::Busy);
     }
-    Store::open(&path).map_err(|e| {
+    Store::open_read_only(&path).map_err(|e| {
         let _ = writeln!(err, "The database could not be opened: {e}");
         Exit::Busy
     })

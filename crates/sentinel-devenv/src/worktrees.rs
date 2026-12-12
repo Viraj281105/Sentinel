@@ -37,6 +37,9 @@ fn git(repo: &Path, args: &[&str]) -> Result<String, GitError> {
     let out = Command::new("git")
         .arg("-C")
         .arg(repo)
+        // A repository's own configuration must not be able to start a program: no file-system
+        // monitor, no hooks.
+        .args(["-c", "core.fsmonitor=false", "-c", "core.hooksPath=NUL"])
         .args(args)
         .env("GIT_OPTIONAL_LOCKS", "0")
         .env("GIT_TERMINAL_PROMPT", "0")

@@ -19,6 +19,8 @@ use crate::db::Db;
 
 /// Most causes shown; the rest of the change is stated as unexplained.
 pub(crate) const MAX_CAUSES: usize = 3;
+/// Largest contributors looked at; each costs a history query.
+const MAX_CONSIDERED: usize = 12;
 
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(
@@ -123,8 +125,7 @@ fn series(db: &Db, root: &str, path: &str) -> Vec<Point> {
 }
 
 /// Times at which something under `path` was removed or moved by a cleanup, from the audit log.
-fn cleanups(db: &Db, path: &str) -> Vec<CleanupMark> {
-    let recs = db.lock().audit_records(500, None).unwrap_or_default();
+fn cleanups(recs: &[sentinel_store::AuditRecord], path: &str) -> Vec<CleanupMark> {
     let norm = |s: &str| s.replace('/', "\\").trim_end_matches('\\').to_lowercase();
     let want = norm(path);
     let touches = |v: &serde_json::Value| -> bool {
@@ -161,17 +162,20 @@ pub(crate) fn build(
     projects: &[Project],
     known: &[KnownPlace],
 ) -> GrowthCauses {
+    // Read once: every contributor is matched against the same recent records.
+    let recs = db.lock().audit_records(500, None).unwrap_or_default();
     let inputs: Vec<ContributorInput> = report
         .grew
         .iter()
         .chain(&report.shrank)
+        .take(MAX_CONSIDERED)
         .filter(|c| c.kind != ChangeKind::Removed || c.change_bytes != 0)
         .map(|c| ContributorInput {
             path: c.path.clone(),
             change_bytes: c.change_bytes,
             now_bytes: c.now_bytes,
             series: series(db, &report.root, &c.path),
-            cleanups: cleanups(db, &c.path),
+            cleanups: cleanups(&recs, &c.path),
         })
         .collect();
     let growth: u64 = report
@@ -334,7 +338,20 @@ mod tests {
             },
         )
         .unwrap();
-        assert_eq!(cleanups(&db, r"D:\Projects\app\target").len(), 1);
-        assert!(cleanups(&db, r"D:\Projects\other").is_empty());
+        assert_eq!(
+            cleanups(
+                &db.lock().audit_records(500, None).unwrap(),
+                r"D:\Projects\app\target"
+            )
+            .len(),
+            1
+        );
+        assert!(
+            cleanups(
+                &db.lock().audit_records(500, None).unwrap(),
+                r"D:\Projects\other"
+            )
+            .is_empty()
+        );
     }
 }

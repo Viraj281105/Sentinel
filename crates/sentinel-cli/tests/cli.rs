@@ -200,3 +200,22 @@ fn help_says_cleaning_is_not_available_here() {
     assert_eq!(c, 0);
     assert!(out.contains("never changes anything"));
 }
+
+#[test]
+fn an_older_database_is_refused_not_migrated() {
+    let d = tempfile::tempdir().unwrap();
+    let path = d.path().join("old.db");
+    {
+        let conn = rusqlite::Connection::open(&path).unwrap();
+        conn.pragma_update(None, "user_version", 1).unwrap();
+    }
+    let before = std::fs::read(&path).unwrap();
+    let (c, _, err) = code(&["audit", "verify", "--db", path.to_str().unwrap()]);
+    assert_eq!(c, 5);
+    assert!(err.contains("older Sentinel"), "{err}");
+    assert_eq!(
+        std::fs::read(&path).unwrap(),
+        before,
+        "the file must be untouched"
+    );
+}

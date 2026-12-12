@@ -61,8 +61,11 @@ pub(crate) fn watch_status(state: State<'_, AppState>) -> Result<WatchStatus, Co
 
 #[tauri::command]
 pub(crate) fn cancel_scan(state: State<'_, AppState>, id: u64) -> bool {
-    crate::schedule::note_cancel(&state.db);
-    state.scans.cancel(id)
+    let cancelled = state.scans.cancel(id);
+    if cancelled {
+        crate::schedule::note_cancel(&state.db);
+    }
+    cancelled
 }
 
 /// The running scan, if any, and the most recent saved analysis.

@@ -27,6 +27,10 @@ pub enum StoreError {
     FutureSchema { found: i64, known: i64 },
     #[error("database contains unreadable data: {0}")]
     Corrupt(String),
+    #[error(
+        "database was made by an older Sentinel (schema {found}, this build needs {known}); start Sentinel once to update it"
+    )]
+    NeedsUpgrade { found: i64, known: i64 },
 }
 
 pub type Result<T> = std::result::Result<T, StoreError>;
@@ -341,6 +345,25 @@ impl Store {
             let _ = std::fs::create_dir_all(dir);
         }
         Self::init(Connection::open(path)?)
+    }
+
+    /// Open an existing database read-only, for programs that only look. It never creates the
+    /// file, never migrates, and refuses a database whose schema is not the current one.
+    pub fn open_read_only(path: &Path) -> Result<Self> {
+        let conn = Connection::open_with_flags(
+            path,
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        )?;
+        conn.busy_timeout(std::time::Duration::from_secs(5))?;
+        let known = MIGRATIONS.len() as i64;
+        let found: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        if found > known {
+            return Err(StoreError::FutureSchema { found, known });
+        }
+        if found < known {
+            return Err(StoreError::NeedsUpgrade { found, known });
+        }
+        Ok(Self { conn })
     }
 
     /// A private, non-persistent database (used when the file cannot be opened).
