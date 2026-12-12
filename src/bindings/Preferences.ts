@@ -17,4 +17,13 @@ startWithWindows: boolean,
 /**
  * How many days a project must be idle before its build output may be cleaned (1 to 365).
  */
-idleDays: number, };
+idleDays: number, 
+/**
+ * Warn when this percentage of a drive or less is free (1 to 50).
+ */
+alertFreePercent: number, 
+/**
+ * Also warn when a drive is using at least this many GB a day and would be full within
+ * three days. `None` leaves that alert off.
+ */
+alertGrowthGbPerDay: number | null, };

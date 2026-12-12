@@ -82,10 +82,14 @@ fn start_low_space_alerts(app: tauri::AppHandle) {
             let mut tracker = lowspace::LowSpaceTracker::default();
             loop {
                 let state = app.state::<AppState>();
-                let enabled = prefs::load(&state.db).is_ok_and(|p| p.low_space_alerts);
+                let loaded = prefs::load(&state.db).ok();
+                let enabled = loaded.is_some_and(|p| p.low_space_alerts);
+                let rules = loaded.map_or_else(lowspace::Rules::default, |p| {
+                    lowspace::Rules::clamped(p.alert_free_percent, p.alert_growth_gb_per_day)
+                });
                 if enabled {
                     match sentinel_scanner::drives::list_drives() {
-                        Ok(drives) => lowspace::check(true, &drives, &mut tracker, &mut |title, body| {
+                        Ok(drives) => lowspace::check(true, &drives, db::now_ms(), &rules, &mut tracker, &mut |title, body| {
                             if let Err(err) = Toast::new(&app_id).title(title).text1(body).show() {
                                 tracing::warn!(error = %err, "could not show the low-space notification");
                             }

@@ -13,6 +13,8 @@ use crate::db::Db;
 const KEY_LOW_SPACE_ALERTS: &str = "notify.lowSpace";
 const KEY_RUN_IN_BACKGROUND: &str = "background.run";
 const KEY_IDLE_DAYS: &str = "cleanup.idleDays";
+const KEY_ALERT_FREE: &str = "notify.freePercent";
+const KEY_ALERT_GROWTH: &str = "notify.growthGbPerDay";
 
 /// Default idle period before a project's build output may be cleaned, in days.
 pub const DEFAULT_IDLE_DAYS: u32 = 90;
@@ -31,6 +33,11 @@ pub struct Preferences {
     pub start_with_windows: bool,
     /// How many days a project must be idle before its build output may be cleaned (1 to 365).
     pub idle_days: u32,
+    /// Warn when this percentage of a drive or less is free (1 to 50).
+    pub alert_free_percent: u8,
+    /// Also warn when a drive is using at least this many GB a day and would be full within
+    /// three days. `None` leaves that alert off.
+    pub alert_growth_gb_per_day: Option<u32>,
 }
 
 impl Default for Preferences {
@@ -40,6 +47,8 @@ impl Default for Preferences {
             run_in_background: false,
             start_with_windows: false,
             idle_days: DEFAULT_IDLE_DAYS,
+            alert_free_percent: crate::lowspace::DEFAULT_FREE_PERCENT,
+            alert_growth_gb_per_day: None,
         }
     }
 }
@@ -51,6 +60,8 @@ impl Preferences {
             self.start_with_windows = false;
         }
         self.idle_days = self.idle_days.clamp(1, MAX_IDLE_DAYS);
+        self.alert_free_percent = self.alert_free_percent.clamp(1, 50);
+        self.alert_growth_gb_per_day = self.alert_growth_gb_per_day.map(|g| g.clamp(1, 10_000));
         self
     }
 }
@@ -65,6 +76,14 @@ pub(crate) fn load(db: &Db) -> Result<Preferences, CommandError> {
         run_in_background: on(KEY_RUN_IN_BACKGROUND)?,
         start_with_windows: false,
         idle_days: parse_idle(store.setting(KEY_IDLE_DAYS)?),
+        alert_free_percent: store
+            .setting(KEY_ALERT_FREE)?
+            .and_then(|v| v.parse::<u8>().ok())
+            .map_or(crate::lowspace::DEFAULT_FREE_PERCENT, |p| p.clamp(1, 50)),
+        alert_growth_gb_per_day: store
+            .setting(KEY_ALERT_GROWTH)?
+            .and_then(|v| v.parse::<u32>().ok())
+            .map(|g| g.clamp(1, 10_000)),
     })
 }
 
@@ -87,6 +106,17 @@ pub(crate) fn save(db: &Db, prefs: Preferences) -> Result<(), CommandError> {
         KEY_IDLE_DAYS,
         &prefs.idle_days.clamp(1, MAX_IDLE_DAYS).to_string(),
     )?;
+    store.set_setting(
+        KEY_ALERT_FREE,
+        &prefs.alert_free_percent.clamp(1, 50).to_string(),
+    )?;
+    // An empty value means the growth alert is off.
+    store.set_setting(
+        KEY_ALERT_GROWTH,
+        &prefs
+            .alert_growth_gb_per_day
+            .map_or_else(String::new, |g| g.clamp(1, 10_000).to_string()),
+    )?;
     Ok(())
 }
 
@@ -107,6 +137,7 @@ mod tests {
                 run_in_background: true,
                 start_with_windows: true,
                 idle_days: 30,
+                ..Preferences::default()
             },
         )
         .unwrap();
@@ -150,6 +181,7 @@ mod tests {
             run_in_background: false,
             start_with_windows: true,
             idle_days: 90,
+            ..Preferences::default()
         };
         assert!(!wants.normalized().start_with_windows);
         let ok = Preferences {

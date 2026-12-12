@@ -4,6 +4,15 @@ import type { Preferences } from "../bindings/Preferences";
 import { describeError, ipc } from "../lib/ipc";
 import { ErrorNote, Loading, Note, Panel, Switch } from "./ui";
 
+const FREE_CHOICES = [5, 10, 15, 20, 25];
+const GROWTH_CHOICES = [5, 10, 20, 50, 100];
+const SELECT = "mt-1 block rounded-control border border-line bg-surface-2 px-3 py-1.5 text-sm text-ink";
+
+/** The offered choices, plus a saved value outside them so it is never hidden. */
+function withCurrent(choices: number[], current: number): number[] {
+  return current === 0 || choices.includes(current) ? choices : [...choices, current].sort((a, b) => a - b);
+}
+
 /** Opt-in alerts and background mode. Everything is off until switched on; each change is applied at once. */
 export function BackgroundPanel() {
   const [prefs, setPrefs] = useState<Preferences | null>(null);
@@ -46,11 +55,53 @@ export function BackgroundPanel() {
         <div className="space-y-4">
           <Switch
             label="Tell me when a drive is low on space"
-            detail="Sentinel checks your fixed drives every 15 minutes while it is running and shows one Windows notification when a drive has less than 10% free. It names only the drive and its free space, and warns again only after the drive has recovered."
+            detail={`Sentinel checks your fixed drives every 15 minutes while it is running and shows one Windows notification when a drive has less than ${prefs.alertFreePercent}% free. It names only the drive and its free space, and warns again only after the drive has recovered.`}
             checked={prefs.lowSpaceAlerts}
             disabled={busy}
             onChange={(v) => void change({ ...prefs, lowSpaceAlerts: v })}
           />
+          {prefs.lowSpaceAlerts && (
+            <div className="space-y-3 pl-1">
+              <label className="block text-sm text-ink-2">
+                <span className="font-medium text-ink">Warn when free space falls below</span>
+                <select
+                  className={SELECT}
+                  value={prefs.alertFreePercent}
+                  disabled={busy}
+                  onChange={(e) => void change({ ...prefs, alertFreePercent: Number(e.target.value) })}
+                >
+                  {withCurrent(FREE_CHOICES, prefs.alertFreePercent).map((p) => (
+                    <option key={p} value={p}>
+                      {p}% of the drive
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-sm text-ink-2">
+                <span className="font-medium text-ink">Also warn when a drive is filling quickly</span>
+                <select
+                  className={SELECT}
+                  value={prefs.alertGrowthGbPerDay ?? 0}
+                  disabled={busy}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    void change({ ...prefs, alertGrowthGbPerDay: v === 0 ? null : v });
+                  }}
+                >
+                  <option value={0}>Off</option>
+                  {withCurrent(GROWTH_CHOICES, prefs.alertGrowthGbPerDay ?? 0).map((g) => (
+                    <option key={g} value={g}>
+                      Using {g} GB a day or more, and full within 3 days
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <Note fine>
+                The fast-filling warning looks at the last 24 hours of free space, needs at least six hours of
+                readings, and warns once until the drive settles. It names only the drive and its free space.
+              </Note>
+            </div>
+          )}
           <Switch
             label="Keep Sentinel running in the notification area"
             detail="Closing the window hides it instead of quitting, so alerts keep working. Open it again from the tray icon or by starting Sentinel; choose Quit Sentinel from the icon's menu to exit."

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { Preferences } from "../bindings/Preferences";
 import { CleanupSettingsPanel } from "./CleanupSettingsPanel";
 
-const base: Preferences = { lowSpaceAlerts: false, runInBackground: false, startWithWindows: false, idleDays: 90 };
+const base: Preferences = { lowSpaceAlerts: false, runInBackground: false, startWithWindows: false, idleDays: 90, alertFreePercent: 10, alertGrowthGbPerDay: null };
 
 afterEach(() => clearMocks());
 
