@@ -27,6 +27,8 @@ import type { GrowthCauses } from "../bindings/GrowthCauses";
 import type { PurgeResponse } from "../bindings/PurgeResponse";
 import type { PreviewResponse } from "../bindings/PreviewResponse";
 import type { RepoWorktrees } from "../bindings/RepoWorktrees";
+import type { ReclaimGuide } from "../bindings/ReclaimGuide";
+import type { RemeasureResult } from "../bindings/RemeasureResult";
 import type { ProjectSearch } from "../bindings/ProjectSearch";
 import type { ProtectedLocation } from "../bindings/ProtectedLocation";
 import type { ProviderInfo } from "../bindings/ProviderInfo";
@@ -80,6 +82,9 @@ export const ipc = {
   auditVerify: () => invoke<AuditIntegrity>("audit_verify"),
   projectSearches: () => invoke<ProjectSearch[]>("project_searches"),
   staleGitWorktrees: () => invoke<RepoWorktrees[]>("stale_git_worktrees"),
+  reclaimGuide: () => invoke<ReclaimGuide>("reclaim_guide"),
+  reclaimRemeasure: (beforeBytes: number, stepsRan: string[]) =>
+    invoke<RemeasureResult>("reclaim_remeasure", { beforeBytes, stepsRan }),
   findProjects: (root: string) => invoke<ProjectSearch>("find_projects", { root }),
   removeProjectSearch: (root: string) => invoke<boolean>("remove_project_search", { root }),
   jvmCaches: () => invoke<JvmAnalysis>("jvm_caches"),

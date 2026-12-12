@@ -14,6 +14,7 @@
 
 mod docker;
 mod prune;
+mod reclaim;
 mod wsl;
 
 pub use docker::{
@@ -21,6 +22,7 @@ pub use docker::{
     UsageRow, parse_size,
 };
 pub use prune::{PruneCategory, PruneItem, PrunePreview, PruneRisk, build_preview};
+pub use reclaim::{DiskToWatch, ReclaimGuide, Step, gained_bytes, guide, ps_quote};
 pub use wsl::{WslDisk, WslDistro, WslInventory};
 
 #[cfg(windows)]

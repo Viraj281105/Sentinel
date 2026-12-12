@@ -37,6 +37,9 @@ pub enum AuditKind {
     Plugin,
     /// Rebuildable output removed at once, with no way back.
     Delete,
+    /// A person ran the steps of a reclaim guide themselves and asked Sentinel to measure the
+    /// result. Sentinel changed nothing.
+    GuidedReclaim,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
