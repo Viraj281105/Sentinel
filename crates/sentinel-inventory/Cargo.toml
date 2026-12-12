@@ -16,4 +16,4 @@ tracing = "0.1"
 ts-rs = "11"
 
 [target.'cfg(windows)'.dependencies]
-winreg = "0.55"
+winreg = "0.56"
