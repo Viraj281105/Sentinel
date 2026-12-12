@@ -2794,7 +2794,7 @@ dependencies = [
 
 [[package]]
 name = "sentinel-app"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "sentinel-classify",
  "sentinel-cleanup",
@@ -2826,7 +2826,7 @@ dependencies = [
 
 [[package]]
 name = "sentinel-classify"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "sentinel-safety",
  "sentinel-scanner",
@@ -2836,7 +2836,7 @@ dependencies = [
 
 [[package]]
 name = "sentinel-cleanup"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "sentinel-classify",
  "sentinel-devenv",
@@ -2852,7 +2852,7 @@ dependencies = [
 
 [[package]]
 name = "sentinel-containers"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -2864,7 +2864,7 @@ dependencies = [
 
 [[package]]
 name = "sentinel-devenv"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "roxmltree",
  "sentinel-scanner",
@@ -2879,7 +2879,7 @@ dependencies = [
 
 [[package]]
 name = "sentinel-inventory"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "serde",
  "tracing",
@@ -2889,7 +2889,7 @@ dependencies = [
 
 [[package]]
 name = "sentinel-plugins"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "sentinel-classify",
  "sentinel-cleanup",
@@ -2903,7 +2903,7 @@ dependencies = [
 
 [[package]]
 name = "sentinel-quarantine"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "sentinel-cleanup",
  "sentinel-safety",
@@ -2919,7 +2919,7 @@ dependencies = [
 
 [[package]]
 name = "sentinel-query"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -2928,7 +2928,7 @@ dependencies = [
 
 [[package]]
 name = "sentinel-safety"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "tempfile",
  "thiserror 2.0.21",
@@ -2937,7 +2937,7 @@ dependencies = [
 
 [[package]]
 name = "sentinel-scanner"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "rayon",
  "sentinel-safety",
@@ -2952,7 +2952,7 @@ dependencies = [
 
 [[package]]
 name = "sentinel-store"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "rusqlite",
  "sentinel-scanner",
@@ -3234,7 +3234,7 @@ dependencies = [
 
 [[package]]
 name = "spike-change-tracking"
-version = "0.1.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "tempfile",
  "windows 0.62.2",
