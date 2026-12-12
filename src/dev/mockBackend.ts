@@ -156,6 +156,7 @@ function preview(provider: string): PreviewResponse {
     path: `C:\\Users\\dev\\AppData\\Local\\${info.name.replace(/ /g, "")}\\item-${i + 1}`,
     kind: "folder" as const,
     bytes: (6 - i) * 180 * MB,
+    freeableBytes: (6 - i) * 180 * MB,
     files: 120 * (6 - i),
     newestModifiedMs: now - (i + 3) * DAY,
     decision: i === 5 ? { state: "tooRecent" as const, newestModifiedMs: now - DAY / 2 } : { state: "eligible" as const },

@@ -33,6 +33,7 @@ const response: PreviewResponse = {
         path: `${A}\\node_modules`,
         kind: "folder",
         bytes: 1024,
+        freeableBytes: 1024,
         files: 2,
         newestModifiedMs: null,
         decision: { state: "eligible" },

@@ -401,3 +401,61 @@ fn idle_period_is_what_the_person_chose_and_is_stated() {
         90
     );
 }
+
+fn hard_link(link: &Path, target: &Path) {
+    fs::hard_link(target, link).unwrap();
+}
+
+#[test]
+fn two_links_inside_item_count_once() {
+    let d = tempfile::tempdir().unwrap();
+    let root = d.path().join("temp");
+    put(&root.join("pair").join("a"), 100_000, 30);
+    hard_link(&root.join("pair").join("b"), &root.join("pair").join("a"));
+    age(&root.join("pair"), 30);
+    let f = Fixture { dir: d, root: root.clone(), outside: PathBuf::new() };
+    let p = run(&f, &Policy::new(ProtectedSet::new()));
+    let i = item(&p, "pair");
+    assert_eq!(i.files, 2);
+    assert!(i.bytes >= 200_000, "bytes is what is inside, names counted separately: {}", i.bytes);
+    assert!(
+        i.freeable_bytes >= 100_000 && i.freeable_bytes < 140_000,
+        "the shared data frees once: {}",
+        i.freeable_bytes
+    );
+    assert_eq!(p.eligible_bytes, i.freeable_bytes);
+}
+
+#[test]
+fn file_with_link_outside_item_counts_zero() {
+    let d = tempfile::tempdir().unwrap();
+    let root = d.path().join("temp");
+    let keep = d.path().join("keep").join("kept.bin");
+    put(&keep, 100_000, 30);
+    put(&root.join("cache").join("shared.bin"), 1, 30);
+    fs::remove_file(root.join("cache").join("shared.bin")).unwrap();
+    hard_link(&root.join("cache").join("shared.bin"), &keep);
+    put(&root.join("cache").join("own.bin"), 50_000, 30);
+    age(&root.join("cache"), 30);
+    let f = Fixture { dir: d, root: root.clone(), outside: PathBuf::new() };
+    let p = run(&f, &Policy::new(ProtectedSet::new()));
+    let i = item(&p, "cache");
+    assert!(i.bytes >= 150_000);
+    assert!(
+        i.freeable_bytes >= 50_000 && i.freeable_bytes < 90_000,
+        "only the file with no other name is freed: {}",
+        i.freeable_bytes
+    );
+}
+
+#[test]
+fn unlinked_files_are_unchanged() {
+    let d = tempfile::tempdir().unwrap();
+    let root = d.path().join("temp");
+    put(&root.join("plain").join("a"), 40_000, 30);
+    age(&root.join("plain"), 30);
+    let f = Fixture { dir: d, root, outside: PathBuf::new() };
+    let p = run(&f, &Policy::new(ProtectedSet::new()));
+    let i = item(&p, "plain");
+    assert_eq!(i.bytes, i.freeable_bytes);
+}

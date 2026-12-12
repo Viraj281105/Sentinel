@@ -55,6 +55,11 @@ pub struct PreviewItem {
     /// Space used on disk (allocated bytes) by the item and everything inside it.
     #[ts(type = "number")]
     pub bytes: u64,
+    /// What removing the item gives back. A file with another name outside the item keeps its
+    /// space, and a file with several names inside it is counted once, so this can be less
+    /// than `bytes`.
+    #[ts(type = "number")]
+    pub freeable_bytes: u64,
     #[ts(type = "number")]
     pub files: u64,
     /// Newest modification time found in the item, Unix ms.
@@ -128,6 +133,46 @@ struct Measure {
     bytes: u64,
     files: u64,
     newest: i64,
+    /// Files with more than one name, by identity: (allocated bytes, names, names seen inside).
+    shared: std::collections::HashMap<(u32, u64), (u64, u32, u32)>,
+}
+
+impl Measure {
+    fn new(newest: i64) -> Self {
+        Self {
+            bytes: 0,
+            files: 0,
+            newest,
+            shared: std::collections::HashMap::new(),
+        }
+    }
+
+    /// Count one file found inside the item.
+    fn add_file(&mut self, path: &Path, allocated: u64) {
+        self.files += 1;
+        self.bytes += allocated;
+        if allocated == 0 {
+            return;
+        }
+        if let Ok(id) = sentinel_scanner::dirent::file_identity(path) {
+            if id.links > 1 {
+                let e = self.shared.entry((id.volume_serial, id.index)).or_insert((allocated, id.links, 0));
+                e.2 += 1;
+            }
+        }
+    }
+
+    /// Bytes removal frees: every file once, and a multi-name file only if all its names are inside.
+    fn freeable(&self) -> u64 {
+        let mut free = self.bytes;
+        for (bytes, links, seen) in self.shared.values() {
+            free -= bytes * u64::from(seen.saturating_sub(1));
+            if seen < links {
+                free -= bytes;
+            }
+        }
+        free
+    }
 }
 
 enum Walk {
@@ -182,8 +227,7 @@ impl Ctx<'_> {
                     return Some(stop);
                 }
             } else if !e.is_reparse_point() {
-                m.files += 1;
-                m.bytes += e.allocated_bytes;
+                m.add_file(&path, e.allocated_bytes);
             }
             // Links inside the folder are neither followed nor counted: removing the
             // folder would remove the link, never its target.
@@ -203,6 +247,7 @@ impl Ctx<'_> {
             path: candidate.display().to_string(),
             kind: ItemKind::File,
             bytes: 0,
+            freeable_bytes: 0,
             files: 0,
             newest_modified_ms: None,
             decision: Decision::Eligible,
@@ -223,16 +268,11 @@ impl Ctx<'_> {
             }
         };
         item.path = target.path().display().to_string();
-        let mut m = Measure {
-            bytes: 0,
-            files: 0,
-            newest: entry.modified_ms,
-        };
+        let mut m = Measure::new(entry.modified_ms);
         match target.kind() {
             TargetKind::Link => item.kind = ItemKind::Link,
             TargetKind::File => {
-                m.bytes = entry.allocated_bytes;
-                m.files = 1;
+                m.add_file(target.path(), entry.allocated_bytes);
             }
             TargetKind::Directory => {
                 item.kind = ItemKind::Folder;
@@ -250,6 +290,7 @@ impl Ctx<'_> {
             }
         }
         item.bytes = m.bytes;
+        item.freeable_bytes = m.freeable();
         item.files = m.files;
         item.newest_modified_ms = Some(m.newest);
         if now_ms - m.newest < min_age_ms {
@@ -335,6 +376,7 @@ pub fn preview(
             path: x.path,
             kind: ItemKind::Folder,
             bytes: 0,
+            freeable_bytes: 0,
             files: 0,
             newest_modified_ms: None,
             decision: if x.protected {
@@ -347,7 +389,7 @@ pub fn preview(
     items.sort_by(|a, b| b.bytes.cmp(&a.bytes).then_with(|| a.path.cmp(&b.path)));
     let eligible = items.iter().filter(|i| i.decision == Decision::Eligible);
     let (eligible_bytes, eligible_files, eligible_items) =
-        eligible.fold((0, 0, 0), |(b, f, n), i| (b + i.bytes, f + i.files, n + 1));
+        eligible.fold((0, 0, 0), |(b, f, n), i| (b + i.freeable_bytes, f + i.files, n + 1));
     let incomplete = cancel.load(Ordering::Relaxed) || ctx.out_of_budget;
     tracing::info!(
         provider = info.id,
@@ -400,6 +442,7 @@ pub fn assess(
                 path: root.path().join(name).display().to_string(),
                 kind: ItemKind::File,
                 bytes: 0,
+                freeable_bytes: 0,
                 files: 0,
                 newest_modified_ms: None,
                 decision: Decision::Skipped {
