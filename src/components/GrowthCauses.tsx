@@ -46,7 +46,7 @@ function CauseRow({ cause, onNavigate }: { cause: Cause; onNavigate: (id: PageId
       </p>
       {go && (
         <Button size="sm" className="mt-1.5" onClick={() => onNavigate(go)}>
-          Review the safe cleanup
+          Open where this is cleaned
         </Button>
       )}
     </li>

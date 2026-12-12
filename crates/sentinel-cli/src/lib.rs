@@ -46,7 +46,7 @@ struct Opts {
     json: bool,
 }
 
-fn parse_opts(args: &[String]) -> Result<Opts, String> {
+fn parse_opts(args: &[String], allowed: &[&str]) -> Result<Opts, String> {
     let mut o = Opts {
         db: None,
         redact: false,
@@ -54,6 +54,9 @@ fn parse_opts(args: &[String]) -> Result<Opts, String> {
     };
     let mut it = args.iter();
     while let Some(a) = it.next() {
+        if !allowed.contains(&a.as_str()) {
+            return Err(format!("{a} does not apply to this command"));
+        }
         match a.as_str() {
             "--redact" => o.redact = true,
             "--json" => o.json = true,
@@ -103,17 +106,17 @@ fn run_exit(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Exit {
             Exit::Ok
         }
         "audit" => match rest.first().map(String::as_str) {
-            Some("verify") => match parse_opts(&rest[1..]) {
+            Some("verify") => match parse_opts(&rest[1..], &["--db"]) {
                 Ok(o) => audit_verify(o, out, err),
                 Err(m) => usage(&m, err),
             },
             _ => usage("audit needs a subcommand: verify", err),
         },
-        "report" => match parse_opts(rest) {
+        "report" => match parse_opts(rest, &["--db", "--redact", "--json"]) {
             Ok(o) => report_cmd(o, out, err),
             Err(m) => usage(&m, err),
         },
-        "preview" => match parse_opts(rest) {
+        "preview" => match parse_opts(rest, &["--json"]) {
             Ok(o) => preview_cmd(o, out, err),
             Err(m) => usage(&m, err),
         },

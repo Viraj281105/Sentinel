@@ -99,8 +99,18 @@ pub(crate) fn known_places(providers: &[Box<dyn CleanupProvider>]) -> Vec<KnownP
 }
 
 fn names_below<'a>(root: &str, path: &'a str) -> Option<Vec<&'a str>> {
-    let rel = Path::new(path).strip_prefix(root).ok()?;
-    let names: Vec<&str> = rel.iter().filter_map(|c| c.to_str()).collect();
+    let fold = |s: &str| s.to_lowercase();
+    let root_parts: Vec<String> = Path::new(root)
+        .iter()
+        .filter_map(|c| c.to_str())
+        .map(fold)
+        .collect();
+    let parts: Vec<&str> = Path::new(path).iter().filter_map(|c| c.to_str()).collect();
+    if parts.len() <= root_parts.len() || !parts.iter().zip(&root_parts).all(|(a, b)| fold(a) == *b)
+    {
+        return None;
+    }
+    let names: Vec<&str> = parts[root_parts.len()..].to_vec();
     (!names.is_empty()).then_some(names)
 }
 
@@ -272,6 +282,16 @@ mod tests {
             }],
             warnings: vec![],
         }
+    }
+
+    #[test]
+    fn names_below_ignores_letter_case_on_windows_paths() {
+        assert_eq!(
+            names_below(r"D:\Projects", r"d:\projects\App\target").unwrap(),
+            vec!["App", "target"]
+        );
+        assert!(names_below(r"D:\Projects", r"D:\Other\x").is_none());
+        assert!(names_below(r"D:\Projects", r"D:\Projects").is_none());
     }
 
     #[test]

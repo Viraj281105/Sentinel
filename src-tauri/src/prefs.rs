@@ -105,6 +105,8 @@ pub(crate) fn idle_days(db: &Db) -> u32 {
 
 pub(crate) fn save(db: &Db, prefs: Preferences) -> Result<(), CommandError> {
     let text = |b: bool| if b { "true" } else { "false" };
+    // The schedule has its own lock, so it goes first; a failure then changes nothing else.
+    crate::schedule::save(db, prefs.scan_schedule)?;
     let store = db.lock();
     store.set_setting(KEY_LOW_SPACE_ALERTS, text(prefs.low_space_alerts))?;
     store.set_setting(KEY_RUN_IN_BACKGROUND, text(prefs.run_in_background))?;
@@ -123,8 +125,6 @@ pub(crate) fn save(db: &Db, prefs: Preferences) -> Result<(), CommandError> {
             .alert_growth_gb_per_day
             .map_or_else(String::new, |g| g.clamp(1, 10_000).to_string()),
     )?;
-    drop(store);
-    crate::schedule::save(db, prefs.scan_schedule)?;
     Ok(())
 }
 

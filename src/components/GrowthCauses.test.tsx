@@ -81,7 +81,7 @@ describe("GrowthCauses", () => {
     mockIPC(() => ready([cause(), cause({ path: "C:\\npm", cleanup: { providerId: "npm-cache", project: null } })]));
     const go = vi.fn();
     render(<GrowthCauses onNavigate={go} />);
-    const buttons = await screen.findAllByRole("button", { name: "Review the safe cleanup" });
+    const buttons = await screen.findAllByRole("button", { name: "Open where this is cleaned" });
     const [first, second] = buttons;
     await userEvent.click(first as HTMLElement);
     await userEvent.click(second as HTMLElement);
@@ -95,6 +95,6 @@ describe("GrowthCauses", () => {
     );
     render(<GrowthCauses onNavigate={() => {}} />);
     await screen.findByText(/a folder Sentinel does not recognise/);
-    expect(screen.queryByRole("button", { name: "Review the safe cleanup" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Open where this is cleaned" })).not.toBeInTheDocument();
   });
 });

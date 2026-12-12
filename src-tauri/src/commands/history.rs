@@ -43,7 +43,7 @@ pub(crate) fn anomaly_report(
 /// What grew since the previous analysis, named in developer terms (project build output,
 /// package cache, ...), with how fast it returns and how to reclaim it. Read-only.
 #[tauri::command]
-pub(crate) fn growth_causes(
+pub(crate) async fn growth_causes(
     state: State<'_, AppState>,
     scan_id: Option<ScanId>,
 ) -> Result<crate::insight::GrowthCauses, CommandError> {

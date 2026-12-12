@@ -219,3 +219,12 @@ fn an_older_database_is_refused_not_migrated() {
         "the file must be untouched"
     );
 }
+
+#[test]
+fn a_flag_a_command_does_not_use_is_refused() {
+    let (c, _, err) = code(&["preview", "--redact"]);
+    assert_eq!(c, 2);
+    assert!(err.contains("does not apply"), "{err}");
+    let (c, _, _) = code(&["audit", "verify", "--json"]);
+    assert_eq!(c, 2);
+}
