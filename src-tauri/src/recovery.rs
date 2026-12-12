@@ -115,6 +115,7 @@ pub(crate) fn build(
     policy: &Policy,
     providers: &[Box<dyn CleanupProvider>],
     project_paths: &[PathBuf],
+    idle_days: u32,
     now_ms: i64,
     target_bytes: u64,
     max_risk: Risk,
@@ -124,7 +125,7 @@ pub(crate) fn build(
         .map_err(|e| CommandError::new(ErrorKind::InvalidInput, format!("{e}.")))?;
     let (mut candidates, mut considered) = gather(policy, providers, now_ms);
     if !project_paths.is_empty() {
-        let provider = ProjectArtifacts::for_projects(project_paths, now_ms);
+        let provider = ProjectArtifacts::for_projects_idle(project_paths, now_ms, idle_days);
         let boxed: Vec<Box<dyn CleanupProvider>> = vec![Box::new(provider)];
         let (c, mut cons) = gather(policy, &boxed, now_ms);
         candidates.extend(c);
@@ -213,8 +214,14 @@ pub(crate) fn execute(
             order.push(&a.source);
         }
     }
-    let project_provider = (order.contains(&PROJECTS_SOURCE) && !project_paths.is_empty())
-        .then(|| ProjectArtifacts::for_projects(project_paths, now_ms()));
+    let project_provider =
+        (order.contains(&PROJECTS_SOURCE) && !project_paths.is_empty()).then(|| {
+            ProjectArtifacts::for_projects_idle(
+                project_paths,
+                now_ms(),
+                crate::prefs::idle_days(db),
+            )
+        });
     let mut parts = Vec::new();
     for source in order {
         let paths: Vec<String> = approved
@@ -314,7 +321,7 @@ mod tests {
     fn plans_from_eligible_items_only_and_explains_each() {
         let (dir, now) = temp_with(&[("old.tmp", 200_000, 30), ("recent.tmp", 900_000, 0)]);
         let policy = Policy::new(ProtectedSet::new());
-        let r = build(&policy, &providers(&dir), &[], now, 100_000, Risk::Safe).unwrap();
+        let r = build(&policy, &providers(&dir), &[], 90, now, 100_000, Risk::Safe).unwrap();
         assert!(r.plan.reaches_target);
         assert_eq!(r.plan.entries.len(), 1);
         assert!(r.plan.entries[0].path.ends_with("old.tmp"));
@@ -337,6 +344,7 @@ mod tests {
             &policy,
             &providers(&dir),
             &[],
+            90,
             now,
             50_000_000_000,
             Risk::Safe,
@@ -382,7 +390,7 @@ mod tests {
         let q = Quarantine::at(qdir.path().join("q"));
         let db = Db::in_memory();
         let policy = Policy::new(ProtectedSet::new());
-        let r = build(&policy, &providers(&dir), &[], now, 100_000, Risk::Safe).unwrap();
+        let r = build(&policy, &providers(&dir), &[], 90, now, 100_000, Risk::Safe).unwrap();
         let approved: Vec<ApprovedItem> = r
             .plan
             .entries
@@ -506,7 +514,7 @@ mod tests {
         let (dir, now) = temp_with(&[]);
         let policy = Policy::new(ProtectedSet::new());
         for (target, risk) in [(0, Risk::Safe), (10, Risk::HighRisk), (10, Risk::Protected)] {
-            let e = build(&policy, &providers(&dir), &[], now, target, risk).unwrap_err();
+            let e = build(&policy, &providers(&dir), &[], 90, now, target, risk).unwrap_err();
             assert_eq!(e.kind, ErrorKind::InvalidInput);
         }
     }
@@ -544,6 +552,7 @@ mod tests {
                 &policy,
                 &providers,
                 &projects,
+                90,
                 crate::db::now_ms(),
                 target_mb * 1024 * 1024,
                 risk,

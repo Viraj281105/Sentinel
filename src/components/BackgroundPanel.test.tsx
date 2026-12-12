@@ -6,7 +6,7 @@ import type { Preferences } from "../bindings/Preferences";
 import { BackgroundPanel } from "./BackgroundPanel";
 
 // IPC-boundary doubles only.
-const off: Preferences = { lowSpaceAlerts: false, runInBackground: false, startWithWindows: false };
+const off: Preferences = { lowSpaceAlerts: false, runInBackground: false, startWithWindows: false, idleDays: 90 };
 
 /** A backend that keeps the preferences like the real one: sign-in needs background mode. */
 function backend(failWith?: string) {
@@ -52,7 +52,7 @@ describe("BackgroundPanel", () => {
     await userEvent.click(await background());
     expect(await signIn()).toBeEnabled();
     await userEvent.click(await signIn());
-    expect(saved.at(-1)).toEqual({ lowSpaceAlerts: false, runInBackground: true, startWithWindows: true });
+    expect(saved.at(-1)).toEqual({ lowSpaceAlerts: false, runInBackground: true, startWithWindows: true, idleDays: 90 });
     expect(await signIn()).toBeChecked();
     expect(screen.getByText(/Adds one entry for your account/)).toBeInTheDocument();
   });

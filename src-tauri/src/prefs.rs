@@ -12,8 +12,13 @@ use crate::db::Db;
 
 const KEY_LOW_SPACE_ALERTS: &str = "notify.lowSpace";
 const KEY_RUN_IN_BACKGROUND: &str = "background.run";
+const KEY_IDLE_DAYS: &str = "cleanup.idleDays";
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+/// Default idle period before a project's build output may be cleaned, in days.
+pub const DEFAULT_IDLE_DAYS: u32 = 90;
+pub const MAX_IDLE_DAYS: u32 = 365;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct Preferences {
@@ -24,6 +29,19 @@ pub struct Preferences {
     /// Start Sentinel, hidden in the notification area, when this person signs in. Needs
     /// `run_in_background`, so Sentinel can never start with no way to open it.
     pub start_with_windows: bool,
+    /// How many days a project must be idle before its build output may be cleaned (1 to 365).
+    pub idle_days: u32,
+}
+
+impl Default for Preferences {
+    fn default() -> Self {
+        Self {
+            low_space_alerts: false,
+            run_in_background: false,
+            start_with_windows: false,
+            idle_days: DEFAULT_IDLE_DAYS,
+        }
+    }
 }
 
 impl Preferences {
@@ -32,6 +50,7 @@ impl Preferences {
         if !self.run_in_background {
             self.start_with_windows = false;
         }
+        self.idle_days = self.idle_days.clamp(1, MAX_IDLE_DAYS);
         self
     }
 }
@@ -45,7 +64,18 @@ pub(crate) fn load(db: &Db) -> Result<Preferences, CommandError> {
         low_space_alerts: on(KEY_LOW_SPACE_ALERTS)?,
         run_in_background: on(KEY_RUN_IN_BACKGROUND)?,
         start_with_windows: false,
+        idle_days: parse_idle(store.setting(KEY_IDLE_DAYS)?),
     })
+}
+
+fn parse_idle(v: Option<String>) -> u32 {
+    v.and_then(|v| v.parse::<u32>().ok())
+        .map_or(DEFAULT_IDLE_DAYS, |d| d.clamp(1, MAX_IDLE_DAYS))
+}
+
+/// The idle period the person chose, or the default if none is saved or it is unreadable.
+pub(crate) fn idle_days(db: &Db) -> u32 {
+    parse_idle(db.lock().setting(KEY_IDLE_DAYS).ok().flatten())
 }
 
 pub(crate) fn save(db: &Db, prefs: Preferences) -> Result<(), CommandError> {
@@ -53,6 +83,10 @@ pub(crate) fn save(db: &Db, prefs: Preferences) -> Result<(), CommandError> {
     let store = db.lock();
     store.set_setting(KEY_LOW_SPACE_ALERTS, text(prefs.low_space_alerts))?;
     store.set_setting(KEY_RUN_IN_BACKGROUND, text(prefs.run_in_background))?;
+    store.set_setting(
+        KEY_IDLE_DAYS,
+        &prefs.idle_days.clamp(1, MAX_IDLE_DAYS).to_string(),
+    )?;
     Ok(())
 }
 
@@ -72,10 +106,12 @@ mod tests {
                 low_space_alerts: true,
                 run_in_background: true,
                 start_with_windows: true,
+                idle_days: 30,
             },
         )
         .unwrap();
         let p = load(&db).unwrap();
+        assert_eq!(p.idle_days, 30);
         assert!(p.low_space_alerts && p.run_in_background);
         assert!(
             !p.start_with_windows,
@@ -86,11 +122,34 @@ mod tests {
     }
 
     #[test]
+    fn idle_days_is_clamped_to_1_and_365_and_defaults_to_90() {
+        let db = Db::in_memory();
+        assert_eq!(idle_days(&db), 90);
+        let mut p = Preferences {
+            idle_days: 0,
+            ..Preferences::default()
+        };
+        assert_eq!(p.normalized().idle_days, 1);
+        p.idle_days = 9_999;
+        assert_eq!(p.normalized().idle_days, 365);
+        save(
+            &db,
+            Preferences {
+                idle_days: 9_999,
+                ..Preferences::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(idle_days(&db), 365);
+    }
+
+    #[test]
     fn starting_at_sign_in_is_only_allowed_with_background_mode() {
         let wants = Preferences {
             low_space_alerts: false,
             run_in_background: false,
             start_with_windows: true,
+            idle_days: 90,
         };
         assert!(!wants.normalized().start_with_windows);
         let ok = Preferences {

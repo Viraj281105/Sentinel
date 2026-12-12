@@ -86,7 +86,8 @@ pub(crate) async fn project_cleanup_preview(
     let paths = super::quarantine::project_paths(&projects)?;
     let (policy, db, user) = (state.policy.clone(), state.db.clone(), state.user.clone());
     tauri::async_runtime::spawn_blocking(move || {
-        let provider = ProjectArtifacts::for_projects(&paths, now_ms());
+        let provider =
+            ProjectArtifacts::for_projects_idle(&paths, now_ms(), crate::prefs::idle_days(&db));
         let preview = preview(
             &provider,
             &policy,

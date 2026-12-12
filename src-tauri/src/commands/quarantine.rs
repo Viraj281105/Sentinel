@@ -196,7 +196,8 @@ pub(crate) async fn project_cleanup_run(
     let (policy, db, user) = (state.policy.clone(), state.db.clone(), state.user.clone());
     let meter = GainMeter::start(&approved);
     let mut res = tauri::async_runtime::spawn_blocking(move || {
-        let provider = ProjectArtifacts::for_projects(&paths, now_ms());
+        let provider =
+            ProjectArtifacts::for_projects_idle(&paths, now_ms(), crate::prefs::idle_days(&db));
         run_with(&q, &policy, &db, &user, &provider, &approved)
     })
     .await

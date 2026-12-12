@@ -20,6 +20,7 @@ pub(crate) async fn plan_recovery(
     max_risk: Risk,
 ) -> Result<RecoveryPlan, CommandError> {
     let (policy, db) = (state.policy.clone(), state.db.clone());
+    let idle_days = crate::prefs::idle_days(&db);
     let searches: Vec<_> = saved_searches(&state.db)?
         .into_iter()
         .map(|s| s.detection)
@@ -32,6 +33,7 @@ pub(crate) async fn plan_recovery(
             &policy,
             &crate::plugins::all_providers(&db),
             &project_paths,
+            idle_days,
             now_ms(),
             target_bytes,
             max_risk,

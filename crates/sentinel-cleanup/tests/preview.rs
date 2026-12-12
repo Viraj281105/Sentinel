@@ -381,3 +381,23 @@ fn only_tool_regenerated_output_is_rebuildable() {
             .rebuildable
     );
 }
+
+#[test]
+fn idle_period_is_what_the_person_chose_and_is_stated() {
+    use sentinel_cleanup::providers::ProjectArtifacts;
+    let p = ProjectArtifacts::for_projects_idle(&[], 0, 30);
+    let info = p.info();
+    assert_eq!(info.min_age_days, 30);
+    assert!(info.description.contains("30 days"), "{}", info.description);
+    // Zero would mean "everything is idle"; it is raised to one day.
+    assert_eq!(
+        ProjectArtifacts::for_projects_idle(&[], 0, 0)
+            .info()
+            .min_age_days,
+        1
+    );
+    assert_eq!(
+        ProjectArtifacts::for_projects(&[], 0).info().min_age_days,
+        90
+    );
+}

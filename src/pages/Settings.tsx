@@ -1,6 +1,7 @@
-import { CircleHelp, Info, Lock, MonitorCog, Palette, Scale, Stethoscope } from "lucide-react";
+import { CircleHelp, Hourglass, Info, Lock, MonitorCog, Palette, Scale, Stethoscope } from "lucide-react";
 import { AppearancePanel } from "../components/AppearancePanel";
 import { BackgroundPanel } from "../components/BackgroundPanel";
+import { CleanupSettingsPanel } from "../components/CleanupSettingsPanel";
 import {
   Button,
   ErrorNote,
@@ -91,6 +92,7 @@ export function Settings() {
         sections={[
           { id: "appearance", label: "Appearance", icon: Palette, render: () => <AppearancePanel /> },
           { id: "background", label: "Background", icon: MonitorCog, render: () => <BackgroundPanel /> },
+          { id: "cleanup", label: "Cleanup", icon: Hourglass, render: () => <CleanupSettingsPanel /> },
           { id: "safety", label: "Safety", icon: Lock, render: () => protectedPanel },
           { id: "about", label: "About", icon: Info, render: () => about },
         ]}

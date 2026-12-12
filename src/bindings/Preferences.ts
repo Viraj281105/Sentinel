@@ -13,4 +13,8 @@ runInBackground: boolean,
  * Start Sentinel, hidden in the notification area, when this person signs in. Needs
  * `run_in_background`, so Sentinel can never start with no way to open it.
  */
-startWithWindows: boolean, };
+startWithWindows: boolean, 
+/**
+ * How many days a project must be idle before its build output may be cleaned (1 to 365).
+ */
+idleDays: number, };

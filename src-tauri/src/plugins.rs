@@ -853,13 +853,14 @@ mod tests {
 
         // The Safe ceiling never includes a plugin's items; they are reported as available
         // at a higher risk.
-        let safe = recovery::build(&f.policy, &plugin_only, &[], now(), 1000, Risk::Safe).unwrap();
+        let safe =
+            recovery::build(&f.policy, &plugin_only, &[], 90, now(), 1000, Risk::Safe).unwrap();
         assert!(safe.plan.entries.is_empty());
         assert_eq!(safe.plan.above_ceiling_items, 1);
 
         // At a low-risk ceiling it is planned, and named as the plugin's.
         let low =
-            recovery::build(&f.policy, &plugin_only, &[], now(), 1000, Risk::LowRisk).unwrap();
+            recovery::build(&f.policy, &plugin_only, &[], 90, now(), 1000, Risk::LowRisk).unwrap();
         assert_eq!(low.plan.entries.len(), 1);
         let e = &low.plan.entries[0];
         assert_eq!(e.source, "plugin:example.acme:shaders");
