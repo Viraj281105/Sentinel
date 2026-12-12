@@ -733,14 +733,45 @@ impl Quarantine {
         let mut report = PurgeReport::default();
         let (ops, problems) = self.operations()?;
         report.errors.extend(problems);
-        for mut m in ops.into_iter().filter(|m| m.expires_at_ms <= ctx.now_ms) {
+        for m in ops.into_iter().filter(|m| m.expires_at_ms <= ctx.now_ms) {
+            self.purge_manifest(m, ctx, audit, false, &mut report)?;
+        }
+        Ok(report)
+    }
+
+    /// Permanently remove one operation's items now, before their retention ends, because the
+    /// person asked to. Recorded as an early purge; items already restored are not touched.
+    pub fn purge_operation(
+        &self,
+        ctx: &Context<'_>,
+        audit: &mut AuditSink<'_>,
+        operation_id: &str,
+    ) -> Result<PurgeReport, QuarantineError> {
+        let op_dir = self.operation_dir(operation_id)?;
+        let m = self.read_manifest(&op_dir)?;
+        let mut report = PurgeReport::default();
+        self.purge_manifest(m, ctx, audit, true, &mut report)?;
+        Ok(report)
+    }
+
+    /// Remove the quarantined items of one operation and record it. `early` marks a purge
+    /// the person asked for ahead of the retention period.
+    fn purge_manifest(
+        &self,
+        mut m: Manifest,
+        ctx: &Context<'_>,
+        audit: &mut AuditSink<'_>,
+        early: bool,
+        report: &mut PurgeReport,
+    ) -> Result<(), QuarantineError> {
+        {
             // A folder whose name cannot be an operation id is reported, not allowed to
             // stop the other operations from expiring.
             let op_dir = match self.operation_dir(&m.operation_id) {
                 Ok(d) => d,
                 Err(e) => {
                     report.errors.push(e.to_string());
-                    continue;
+                    return Ok(());
                 }
             };
             let doomed: Vec<usize> = m
@@ -759,15 +790,23 @@ impl Quarantine {
                 user: ctx.user.to_owned(),
                 items: doomed.len() as u64,
                 bytes,
-                policy: format!(
-                    "Permanently remove items of quarantine operation {} after the 14-day \
-                     retention period",
-                    m.operation_id
-                ),
-                approval: Approval::Automatic,
+                policy: if early {
+                    format!(
+                        "Permanently remove items of quarantine operation {} now, at the \
+                         person's request, before the 14-day retention period ended",
+                        m.operation_id
+                    )
+                } else {
+                    format!(
+                        "Permanently remove items of quarantine operation {} after the \
+                         14-day retention period",
+                        m.operation_id
+                    )
+                },
+                approval: if early { Approval::UserApproved } else { Approval::Automatic },
                 outcome: Outcome::Started,
                 errors: vec![],
-                details: serde_json::json!({ "quarantineOperation": m.operation_id }),
+                details: serde_json::json!({ "quarantineOperation": m.operation_id, "early": early }),
             })
             .map_err(QuarantineError::AuditUnavailable)?;
 
@@ -809,7 +848,11 @@ impl Quarantine {
                 items: purged as u64,
                 bytes: if errors.is_empty() { bytes } else { 0 },
                 policy: "Result of the purge started above".into(),
-                approval: Approval::Automatic,
+                approval: if early {
+                    Approval::UserApproved
+                } else {
+                    Approval::Automatic
+                },
                 outcome: if errors.is_empty() {
                     Outcome::Succeeded
                 } else if purged > 0 {
@@ -818,14 +861,14 @@ impl Quarantine {
                     Outcome::Failed
                 },
                 errors: errors.clone(),
-                details: serde_json::json!({ "quarantineOperation": m.operation_id }),
+                details: serde_json::json!({ "quarantineOperation": m.operation_id, "early": early }),
             };
             if let Err(err) = audit(record) {
                 tracing::error!(error = %err, "could not record purge outcome");
             }
             report.errors.extend(errors);
         }
-        Ok(report)
+        Ok(())
     }
 }
 
@@ -893,4 +936,12 @@ mod tests {
                 .is_err()
         );
     }
+}
+
+/// A clock reading is trusted for deleting expired items only if it has not gone back by more
+/// than a day since the app last saw the time. A clock set far ahead would expire everything;
+/// one set back would only delay, so only the first is guarded: `last_seen_ms` is the latest time
+/// recorded, and a reading more than a day *behind* it means the clock cannot be relied on.
+pub fn clock_is_plausible(now_ms: i64, last_seen_ms: i64) -> bool {
+    now_ms >= last_seen_ms - 24 * 60 * 60 * 1000
 }

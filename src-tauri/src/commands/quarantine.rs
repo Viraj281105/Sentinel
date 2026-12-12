@@ -251,6 +251,8 @@ pub(crate) async fn project_cleanup_run(
 #[ts(export)]
 pub struct QuarantineContents {
     pub root: String,
+    /// Expired items are not being deleted because the clock reads earlier than it did.
+    pub purge_paused: bool,
     /// Newest first.
     pub operations: Vec<Manifest>,
     /// Operation folders whose record could not be read.
@@ -261,6 +263,7 @@ pub struct QuarantineContents {
 pub(crate) fn quarantine_contents(
     state: State<'_, AppState>,
 ) -> Result<QuarantineContents, CommandError> {
+    let db = state.db.clone();
     let set = quarantine(&state)?;
     let mut operations = Vec::new();
     let mut problems = Vec::new();
@@ -278,8 +281,15 @@ pub(crate) fn quarantine_contents(
         .profile()
         .map(|q| q.root().display().to_string())
         .unwrap_or_default();
+    let purge_paused = db
+        .lock()
+        .setting(KEY_PURGE_PAUSED)
+        .ok()
+        .flatten()
+        .is_some_and(|v| v == "1");
     Ok(QuarantineContents {
         root,
+        purge_paused,
         operations,
         problems,
     })
@@ -314,29 +324,128 @@ pub(crate) async fn quarantine_restore(
     .map_err(|e| CommandError::internal("restoring from quarantine", e))?
 }
 
-/// Remove expired quarantine operations. Runs once in the background at startup.
+const KEY_LAST_SEEN: &str = "quarantine.lastSeenMs";
+const KEY_PURGE_PAUSED: &str = "quarantine.purgePaused";
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PurgeResponse {
+    #[ts(type = "number")]
+    pub entries_purged: u32,
+    #[ts(type = "number")]
+    pub bytes_purged: u64,
+    /// Change in free space on the drive, measured before and after.
+    #[ts(type = "number | null")]
+    pub free_gained_bytes: Option<i64>,
+    pub errors: Vec<String>,
+}
+
+/// Delete one quarantined operation now, ahead of its 14 days. Asks for the typed word like any
+/// other immediate deletion, because it cannot be undone.
+#[tauri::command]
+pub(crate) async fn quarantine_purge(
+    state: State<'_, AppState>,
+    operation_id: String,
+    confirmation: String,
+) -> Result<PurgeResponse, CommandError> {
+    super::delete::check_request(&[operation_id.clone()], &confirmation)?;
+    let set = quarantine(&state)?;
+    let (db, user) = (state.db.clone(), state.user.clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        let q = set.holding(&operation_id).ok_or_else(|| {
+            CommandError::new(
+                ErrorKind::NotFound,
+                "That cleanup is no longer in quarantine.",
+            )
+        })?;
+        let meter = GainMeter::start(&[q.root().display().to_string()]);
+        let op = audit::new_operation_id();
+        let ctx = Context {
+            operation_id: &op,
+            user: &user,
+            now_ms: now_ms(),
+        };
+        let r = q.purge_operation(&ctx, &mut db_sink(&db), &operation_id)?;
+        Ok(PurgeResponse {
+            entries_purged: r.entries_purged,
+            bytes_purged: r.bytes_purged,
+            free_gained_bytes: meter.finish(),
+            errors: r.errors,
+        })
+    })
+    .await
+    .map_err(|e| CommandError::internal("deleting from quarantine", e))?
+}
+
+/// How often expired quarantine items are looked for while Sentinel is running.
+const PURGE_EVERY: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+
+/// What one purge round decided.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum PurgeRound {
+    /// The clock is believable; expired items were handled.
+    Ran,
+    /// The clock reads earlier than it did, so nothing was deleted.
+    ClockSuspect,
+}
+
+/// One round: delete expired items unless the clock cannot be trusted, and remember the time.
+///
+/// If the clock reads more than a day before the latest time recorded here it has been set back
+/// or is wrong, and nothing is deleted until it catches up; the Quarantine page says so.
+pub(crate) fn purge_round(set: &QuarantineSet, db: &Db, user: &str, now: i64) -> PurgeRound {
+    let last_seen = db
+        .lock()
+        .setting(KEY_LAST_SEEN)
+        .ok()
+        .flatten()
+        .and_then(|v| v.parse::<i64>().ok())
+        .unwrap_or(i64::MIN);
+    let plausible =
+        last_seen == i64::MIN || sentinel_quarantine::clock_is_plausible(now, last_seen);
+    {
+        let store = db.lock();
+        let _ = store.set_setting(KEY_PURGE_PAUSED, if plausible { "0" } else { "1" });
+        if plausible {
+            let _ = store.set_setting(KEY_LAST_SEEN, &now.max(last_seen).to_string());
+        }
+    }
+    if !plausible {
+        tracing::warn!("the clock reads earlier than before; expired quarantine items were kept");
+        return PurgeRound::ClockSuspect;
+    }
+    let op = audit::new_operation_id();
+    let ctx = Context {
+        operation_id: &op,
+        user,
+        now_ms: now,
+    };
+    for q in set.existing() {
+        match q.purge_expired(&ctx, &mut db_sink(db)) {
+            Ok(r) => tracing::info!(
+                root = %q.root().display(),
+                operations = r.operations_purged,
+                entries = r.entries_purged,
+                bytes = r.bytes_purged,
+                errors = r.errors.len(),
+                "expired quarantine purged"
+            ),
+            Err(e) => tracing::error!(error = %e, "quarantine purge failed"),
+        }
+    }
+    PurgeRound::Ran
+}
+
+/// Purge once at startup and then every hour while Sentinel runs, so expired items do not wait
+/// for the next launch.
 pub(crate) fn purge_expired_in_background(set: QuarantineSet, db: Db, user: String) {
     let spawned = std::thread::Builder::new()
         .name("sentinel-quarantine-purge".into())
         .spawn(move || {
-            let op = audit::new_operation_id();
-            let ctx = Context {
-                operation_id: &op,
-                user: &user,
-                now_ms: now_ms(),
-            };
-            for q in set.existing() {
-                match q.purge_expired(&ctx, &mut db_sink(&db)) {
-                    Ok(r) => tracing::info!(
-                        root = %q.root().display(),
-                        operations = r.operations_purged,
-                        entries = r.entries_purged,
-                        bytes = r.bytes_purged,
-                        errors = r.errors.len(),
-                        "expired quarantine purged"
-                    ),
-                    Err(e) => tracing::error!(error = %e, "quarantine purge failed"),
-                }
+            loop {
+                purge_round(&set, &db, &user, now_ms());
+                std::thread::sleep(PURGE_EVERY);
             }
         });
     if let Err(e) = spawned {
@@ -370,6 +479,40 @@ mod tests {
         assert_eq!(err.kind, ErrorKind::NotFound);
         assert!(!dir.path().join("q").exists());
         assert!(db.lock().audit_records(10, None).unwrap().is_empty());
+    }
+
+    #[test]
+    fn purge_round_deletes_nothing_when_the_clock_went_back_and_resumes_after() {
+        let dir = tempfile::tempdir().unwrap();
+        let set =
+            sentinel_quarantine::set::QuarantineSet::single(Quarantine::at(dir.path().join("q")));
+        let db = Db::in_memory();
+        let day = 86_400_000_i64;
+        let t = 1_800_000_000_000_i64;
+        assert_eq!(purge_round(&set, &db, "u", t), PurgeRound::Ran);
+        assert_eq!(
+            db.lock().setting(KEY_PURGE_PAUSED).unwrap().as_deref(),
+            Some("0")
+        );
+        // Two days earlier than the last time seen: paused, and the last-seen time is not lowered.
+        assert_eq!(
+            purge_round(&set, &db, "u", t - 2 * day),
+            PurgeRound::ClockSuspect
+        );
+        assert_eq!(
+            db.lock().setting(KEY_PURGE_PAUSED).unwrap().as_deref(),
+            Some("1")
+        );
+        assert_eq!(
+            db.lock().setting(KEY_LAST_SEEN).unwrap(),
+            Some(t.to_string())
+        );
+        // A small step back (clock sync) is fine.
+        assert_eq!(purge_round(&set, &db, "u", t - 1000), PurgeRound::Ran);
+        assert_eq!(
+            db.lock().setting(KEY_PURGE_PAUSED).unwrap().as_deref(),
+            Some("0")
+        );
     }
 
     #[test]

@@ -3,6 +3,10 @@ import type { Manifest } from "./Manifest";
 
 export type QuarantineContents = { root: string, 
 /**
+ * Expired items are not being deleted because the clock reads earlier than it did.
+ */
+purgePaused: boolean, 
+/**
  * Newest first.
  */
 operations: Array<Manifest>, 

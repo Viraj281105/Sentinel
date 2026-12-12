@@ -48,6 +48,7 @@ const plan: RecoveryPlan = {
 };
 
 const quarantine: QuarantineContents = {
+  purgePaused: false,
   root: "C:\\q",
   problems: [],
   operations: [

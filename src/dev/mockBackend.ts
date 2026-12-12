@@ -206,6 +206,7 @@ const plan = (target: number, maxRisk: RecoveryPlan["plan"]["maxRisk"]): Recover
 });
 
 const quarantine: QuarantineContents = {
+  purgePaused: false,
   root: "C:\\Users\\dev\\AppData\\Local\\Sentinel\\.sentinel-quarantine",
   problems: [],
   operations: [

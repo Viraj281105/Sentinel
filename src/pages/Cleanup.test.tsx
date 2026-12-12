@@ -62,6 +62,7 @@ const manifest: Manifest = {
 function mockBackend(opts: { failPreview?: boolean; restoreRefused?: boolean } = {}) {
   const calls: { cmd: string; args: unknown }[] = [];
   let contents: QuarantineContents = {
+    purgePaused: false,
     root: "C:\\Users\\u\\AppData\\Local\\Sentinel\\.sentinel-quarantine",
     operations: [],
     problems: [],

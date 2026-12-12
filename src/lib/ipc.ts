@@ -23,6 +23,7 @@ import type { PlanRunResponse } from "../bindings/PlanRunResponse";
 import type { Preferences } from "../bindings/Preferences";
 import type { Inspection } from "../bindings/Inspection";
 import type { PluginSummary } from "../bindings/PluginSummary";
+import type { PurgeResponse } from "../bindings/PurgeResponse";
 import type { PreviewResponse } from "../bindings/PreviewResponse";
 import type { ProjectSearch } from "../bindings/ProjectSearch";
 import type { ProtectedLocation } from "../bindings/ProtectedLocation";
@@ -97,6 +98,8 @@ export const ipc = {
   quarantineContents: () => invoke<QuarantineContents>("quarantine_contents"),
   quarantineRestore: (operationId: string, index: number) =>
     invoke<ManifestEntry>("quarantine_restore", { operationId, index }),
+  quarantinePurge: (operationId: string, confirmation: string) =>
+    invoke<PurgeResponse>("quarantine_purge", { operationId, confirmation }),
 };
 
 /** Turn whatever a rejected command produced into text a person can read. */

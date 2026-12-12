@@ -247,6 +247,7 @@ pub fn run() {
             commands::recovery::run_recovery_plan,
             commands::quarantine::quarantine_contents,
             commands::quarantine::quarantine_restore,
+            commands::quarantine::quarantine_purge,
         ])
         .run(tauri::generate_context!());
 
