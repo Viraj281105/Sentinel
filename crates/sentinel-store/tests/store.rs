@@ -192,7 +192,7 @@ fn file_database_persists_across_reopen() {
             .unwrap()
     };
     let s = Store::open(&path).unwrap();
-    assert_eq!(s.schema_version().unwrap(), 7);
+    assert_eq!(s.schema_version().unwrap(), 8);
     assert_eq!(s.latest_scan().unwrap().unwrap().id, id);
 }
 
@@ -293,7 +293,7 @@ fn upgrades_a_version_1_database_in_place() {
         .unwrap();
     }
     let s = Store::open(&path).unwrap();
-    assert_eq!(s.schema_version().unwrap(), 7);
+    assert_eq!(s.schema_version().unwrap(), 8);
     assert_eq!(
         s.latest_scan().unwrap().unwrap().id,
         id,
@@ -688,4 +688,24 @@ fn plugins_are_saved_replaced_switched_and_removed() {
     assert!(s.remove_plugin("example.acme").unwrap());
     assert!(!s.remove_plugin("example.acme").unwrap());
     assert!(s.plugins().unwrap().is_empty());
+}
+
+#[test]
+fn cache_roots_are_kept_replaced_and_forgotten() {
+    let s = Store::open_in_memory().unwrap();
+    assert!(s.approved_cache_roots().unwrap().is_empty());
+    let row = |src: &str| sentinel_store::CacheRootRow {
+        path: r"D:\npm-cache".into(),
+        kind: "npm".into(),
+        source: src.into(),
+        approved_at_ms: 5,
+    };
+    s.approve_cache_root(&row("environment variable npm_config_cache"))
+        .unwrap();
+    s.approve_cache_root(&row("again")).unwrap();
+    let all = s.approved_cache_roots().unwrap();
+    assert_eq!(all.len(), 1);
+    assert_eq!(all[0].source, "again");
+    assert!(s.forget_cache_root(r"D:\npm-cache").unwrap());
+    assert!(!s.forget_cache_root(r"D:\npm-cache").unwrap());
 }

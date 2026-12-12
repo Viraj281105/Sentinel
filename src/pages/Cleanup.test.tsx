@@ -67,6 +67,8 @@ function mockBackend(opts: { failPreview?: boolean; restoreRefused?: boolean } =
   mockIPC((cmd, args) => {
     calls.push({ cmd, args });
     switch (cmd) {
+      case "cache_roots":
+        return { suggestions: [], approved: [] };
       case "cleanup_providers":
         return [provider];
       case "cleanup_preview":
@@ -232,6 +234,7 @@ describe("analysis-only providers", () => {
       eligibleItems: 0,
     };
     mockIPC((cmd) => {
+      if (cmd === "cache_roots") return { suggestions: [], approved: [] };
       if (cmd === "cleanup_providers") return [pnpm];
       if (cmd === "cleanup_preview") return { preview: skipped, operationId: "op-p", auditSeq: 1 };
       if (cmd === "quarantine_contents") return { root: "q", operations: [], problems: [] };
@@ -258,6 +261,7 @@ describe("Cleanup page, words a plugin wrote", () => {
 
   it("marks the name, description and removal text as the plugin's, and nothing built in", async () => {
     mockIPC((cmd) => {
+      if (cmd === "cache_roots") return { suggestions: [], approved: [] };
       if (cmd === "cleanup_providers") return [provider, fromPlugin];
       if (cmd === "quarantine_contents") return { root: "C:\\q", operations: [], problems: [] };
       throw new Error(`unexpected command ${cmd}`);
@@ -284,6 +288,7 @@ describe("Cleanup preview, one of each", () => {
       eligibleItems: 1,
     };
     mockIPC((cmd) => {
+      if (cmd === "cache_roots") return { suggestions: [], approved: [] };
       if (cmd === "cleanup_providers") return [provider];
       if (cmd === "quarantine_contents") return { root: "C:\\q", operations: [], problems: [] };
       if (cmd === "cleanup_preview") return { preview: one, operationId: "op-1", auditSeq: 1 };

@@ -166,3 +166,32 @@ mod tests {
         );
     }
 }
+
+/// Package caches that variables place outside their default folder, and the ones approved.
+#[tauri::command]
+pub(crate) fn cache_roots(
+    state: State<'_, AppState>,
+) -> Result<crate::cache_roots::CacheRoots, CommandError> {
+    crate::cache_roots::view(&state.db, &Policy::for_system())
+}
+
+/// Approve one suggested cache folder. It is validated again every time it is used.
+#[tauri::command]
+pub(crate) fn cache_root_approve(
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<crate::cache_roots::CacheRoots, CommandError> {
+    let policy = Policy::for_system();
+    crate::cache_roots::approve(&state.db, &policy, &path)?;
+    crate::cache_roots::view(&state.db, &policy)
+}
+
+/// Forget an approved cache folder. Nothing in it is touched.
+#[tauri::command]
+pub(crate) fn cache_root_forget(
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<crate::cache_roots::CacheRoots, CommandError> {
+    crate::cache_roots::forget(&state.db, &path)?;
+    crate::cache_roots::view(&state.db, &Policy::for_system())
+}

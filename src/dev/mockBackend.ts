@@ -500,6 +500,8 @@ export function installMockBackend() {
           return prefs;
         case "plugins_list":
           return [];
+        case "cache_roots":
+          return { suggestions: [], approved: [] };
         case "cleanup_providers":
           return providers;
         case "cleanup_preview":

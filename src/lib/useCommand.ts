@@ -7,7 +7,7 @@ export type CommandState<T> =
   | { status: "error"; message: string };
 
 /** Run a backend command once on mount and track its result. */
-export function useCommand<T>(run: () => Promise<T>): CommandState<T> {
+export function useCommand<T>(run: () => Promise<T>, reloadKey = 0): CommandState<T> {
   const [state, setState] = useState<CommandState<T>>({ status: "loading" });
   useEffect(() => {
     let cancelled = false;
@@ -22,6 +22,6 @@ export function useCommand<T>(run: () => Promise<T>): CommandState<T> {
     return () => {
       cancelled = true;
     };
-  }, [run]);
+  }, [run, reloadKey]);
   return state;
 }

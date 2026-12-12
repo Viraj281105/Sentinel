@@ -152,6 +152,16 @@ CREATE TABLE plugins (
     approved_at_ms INTEGER NOT NULL
 ) WITHOUT ROWID;
 ",
+    // Package caches the person approved at a non-default location. A path is only a
+    // suggestion until it is approved here, and it is validated again at every use.
+    r"
+CREATE TABLE approved_cache_roots (
+    path           TEXT    PRIMARY KEY,
+    kind           TEXT    NOT NULL,
+    source         TEXT    NOT NULL,
+    approved_at_ms INTEGER NOT NULL
+) WITHOUT ROWID;
+",
 ];
 
 /// How much of each scan to keep, and how many scans.
@@ -942,6 +952,51 @@ impl Store {
         Ok(self
             .conn
             .execute("DELETE FROM plugins WHERE id = ?1", [id])?
+            > 0)
+    }
+}
+
+/// A cache folder the person approved, as stored. `kind` is the tool (`npm`, `yarn`, `pip`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CacheRootRow {
+    pub path: String,
+    pub kind: String,
+    pub source: String,
+    pub approved_at_ms: i64,
+}
+
+impl Store {
+    /// Remember an approved cache folder (idempotent for the same path).
+    pub fn approve_cache_root(&self, row: &CacheRootRow) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO approved_cache_roots (path, kind, source, approved_at_ms)
+             VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(path) DO UPDATE SET kind = ?2, source = ?3, approved_at_ms = ?4",
+            params![row.path, row.kind, row.source, row.approved_at_ms],
+        )?;
+        Ok(())
+    }
+
+    pub fn approved_cache_roots(&self) -> Result<Vec<CacheRootRow>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT path, kind, source, approved_at_ms FROM approved_cache_roots ORDER BY path",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok(CacheRootRow {
+                path: r.get(0)?,
+                kind: r.get(1)?,
+                source: r.get(2)?,
+                approved_at_ms: r.get(3)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Forget an approval. Returns whether it existed.
+    pub fn forget_cache_root(&self, path: &str) -> Result<bool> {
+        Ok(self
+            .conn
+            .execute("DELETE FROM approved_cache_roots WHERE path = ?1", [path])?
             > 0)
     }
 }

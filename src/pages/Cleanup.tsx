@@ -25,6 +25,7 @@ import type { Category } from "../bindings/Category";
 import type { PreviewResponse } from "../bindings/PreviewResponse";
 import type { ProviderInfo } from "../bindings/ProviderInfo";
 import { ByPlugin } from "../components/ByPlugin";
+import { CacheRootsPanel } from "../components/CacheRootsPanel";
 import { RecoveryPlanPanel } from "../components/RecoveryPlanPanel";
 import { PreviewResult } from "../components/PreviewResult";
 import { QuarantinePanel } from "../components/QuarantinePanel";
@@ -144,7 +145,9 @@ function ProviderCard({ info, onMoved }: { info: ProviderInfo; onMoved: () => vo
 }
 
 export function Cleanup() {
-  const providers = useCommand(ipc.cleanupProviders);
+  const [listVersion, setListVersion] = useState(0);
+  // A new approved cache folder adds a cleanup type, so the list is read again when it changes.
+  const providers = useCommand(ipc.cleanupProviders, listVersion);
   const [version, setVersion] = useState(0);
   const moved = () => setVersion((v) => v + 1);
   return (
@@ -182,6 +185,9 @@ export function Cleanup() {
               <>
                 {providers.status === "loading" && <Loading />}
                 {providers.status === "error" && <ErrorNote message={providers.message} />}
+                <div className="mb-3">
+                  <CacheRootsPanel onChanged={() => setListVersion((v) => v + 1)} />
+                </div>
                 {providers.status === "ok" && (
                   <div className="stagger space-y-3">
                     {providers.data.map((p) => (

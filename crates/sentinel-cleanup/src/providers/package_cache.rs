@@ -30,6 +30,8 @@ fn version_folder(name: &str) -> bool {
 pub struct PackageCache {
     kind: CacheKind,
     root: Option<PathBuf>,
+    /// Set for a cache the person approved at a non-default location.
+    relocated: bool,
 }
 
 impl PackageCache {
@@ -42,7 +44,11 @@ impl PackageCache {
             CacheKind::Pip => l.join("pip").join("cache"),
             CacheKind::Pnpm => l.join("pnpm").join("store"),
         });
-        Self { kind, root }
+        Self {
+            kind,
+            root,
+            relocated: false,
+        }
     }
 
     /// A cache rooted somewhere else. For tests and fixtures.
@@ -50,8 +56,29 @@ impl PackageCache {
         Self {
             kind,
             root: Some(root),
+            relocated: false,
         }
     }
+
+    /// A cache the person approved at `root`, a folder other than the default. It has its own
+    /// id (the path is part of it), so it never shadows the default cache of the same tool.
+    pub fn relocated(kind: CacheKind, root: PathBuf) -> Self {
+        Self {
+            kind,
+            root: Some(root),
+            relocated: true,
+        }
+    }
+}
+
+/// A short, stable fingerprint of a path (FNV-1a over the lower-cased text).
+fn path_tag(p: &Path) -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in p.to_string_lossy().to_lowercase().bytes() {
+        h ^= u64::from(b);
+        h = h.wrapping_mul(0x0100_0000_01b3);
+    }
+    format!("{:08x}", h & 0xffff_ffff)
 }
 
 impl CleanupProvider for PackageCache {
@@ -69,7 +96,7 @@ impl CleanupProvider for PackageCache {
             plugin: None,
             rebuildable: true,
         };
-        match self.kind {
+        let mut info = match self.kind {
             CacheKind::Npm => base(
                 "npm-cache",
                 "npm download cache",
@@ -110,7 +137,18 @@ impl CleanupProvider for PackageCache {
                     "Shown for its size only; Sentinel does not clean it.",
                 )
             },
+        };
+        if self.relocated {
+            if let Some(root) = &self.root {
+                info.id = format!("{}-{}", info.id, path_tag(root));
+                info.name = format!("{} ({})", info.name, root.display());
+                info.note = Some(format!(
+                    "Found outside its default folder and approved by you: {}.",
+                    root.display()
+                ));
+            }
         }
+        info
     }
 
     fn roots(&self) -> Vec<PathBuf> {

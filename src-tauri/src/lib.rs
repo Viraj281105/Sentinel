@@ -7,6 +7,7 @@
 mod anomaly;
 mod audit;
 mod background;
+mod cache_roots;
 mod commands;
 mod db;
 mod history;
@@ -199,6 +200,9 @@ pub fn run() {
             commands::scan::scan_largest_files,
             commands::cleanup::cleanup_providers,
             commands::cleanup::cleanup_preview,
+            commands::cleanup::cache_roots,
+            commands::cleanup::cache_root_approve,
+            commands::cleanup::cache_root_forget,
             commands::activity::audit_log,
             commands::activity::audit_verify,
             commands::projects::project_searches,

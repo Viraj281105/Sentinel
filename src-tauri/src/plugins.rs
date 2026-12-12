@@ -460,6 +460,7 @@ pub(crate) fn all_providers(db: &Db) -> Vec<Box<dyn CleanupProvider>> {
 
 pub(crate) fn providers_with(db: &Db, anchors: &AnchorPaths) -> Vec<Box<dyn CleanupProvider>> {
     let mut all = providers::builtin();
+    all.extend(crate::cache_roots::providers(db));
     let rows = match db.lock().plugins() {
         Ok(r) => r,
         Err(err) => {

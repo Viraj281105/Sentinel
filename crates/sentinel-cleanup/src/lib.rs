@@ -10,6 +10,7 @@
 //! candidate is validated by `sentinel-safety`, every item inside it is checked against
 //! the protected-path rules, and anything modified too recently is left alone.
 
+pub mod cache_roots;
 mod planner;
 mod preview;
 pub mod providers;

@@ -5,6 +5,7 @@ import type { AnomalyReport } from "../bindings/AnomalyReport";
 import type { AppInfo } from "../bindings/AppInfo";
 import type { AuditEntry } from "../bindings/AuditEntry";
 import type { AuditIntegrity } from "../bindings/AuditIntegrity";
+import type { CacheRoots } from "../bindings/CacheRoots";
 import type { CleanupRunResponse } from "../bindings/CleanupRunResponse";
 import type { DeleteRunResponse } from "../bindings/DeleteRunResponse";
 import type { DirListing } from "../bindings/DirListing";
@@ -68,6 +69,9 @@ export const ipc = {
   scanListing: (scanId: number, node: number) => invoke<DirListing>("scan_listing", { scanId, node }),
   scanLargestFiles: (scanId: number) => invoke<LargeFileView[]>("scan_largest_files", { scanId }),
   cleanupProviders: () => invoke<ProviderInfo[]>("cleanup_providers"),
+  cacheRoots: () => invoke<CacheRoots>("cache_roots"),
+  cacheRootApprove: (path: string) => invoke<CacheRoots>("cache_root_approve", { path }),
+  cacheRootForget: (path: string) => invoke<CacheRoots>("cache_root_forget", { path }),
   cleanupPreview: (provider: string) => invoke<PreviewResponse>("cleanup_preview", { provider }),
   auditLog: (limit: number, before: number | null = null) => invoke<AuditEntry[]>("audit_log", { limit, before }),
   auditVerify: () => invoke<AuditIntegrity>("audit_verify"),
