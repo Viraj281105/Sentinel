@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/sentinel-safety", "crates/sentinel-classify", "crates/sentinel-query", "crates/sentinel-plugins", "crates/sentinel-cleanup", "crates/sentinel-containers", "crates/sentinel-devenv", "crates/sentinel-inventory", "crates/sentinel-quarantine", "crates/sentinel-delete", "crates/sentinel-insight", "crates/sentinel-cli", "crates/sentinel-engine", "crates/sentinel-scanner", "crates/sentinel-store", "spikes/change-tracking", "src-tauri"]
 
 [workspace.package]
-version = "0.1.0-beta.1"
+version = "0.2.0-beta.1"
 edition = "2024"
 rust-version = "1.90"
 publish = false

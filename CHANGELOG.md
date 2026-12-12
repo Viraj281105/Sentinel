@@ -9,6 +9,12 @@ release's notes from its own section below, so write the section before tagging.
 
 ## [Unreleased]
 
+---
+
+## [0.2.0-beta.1] - 2026-12-12
+
+This is a beta. Several things below have not been tried in the running app or on a second machine (see docs/ANALYSIS.md and the notes in each section).
+
 ### Added
 - **Delete now** for output a tool regenerates (node_modules, build output, npm, Yarn and pip caches, idle Rust incremental caches), after typing DELETE. The result states the free space actually gained, measured on the drive.
 - **Idle Rust build caches**: Cargo incremental caches that nothing has written to for your idle period are offered even while the project is in use, and skipped while a build is running.
