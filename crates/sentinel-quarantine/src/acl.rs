@@ -287,7 +287,7 @@ mod tests {
         let s = "D:P(A;OICI;FA;;;LA)(A;OICI;FA;;;SY)";
         assert!(check_sddl(s, &la).is_ok());
         assert!(
-            check_sddl(&s, ME).is_err(),
+            check_sddl(s, ME).is_err(),
             "someone else's account is not the built-in one"
         );
     }
