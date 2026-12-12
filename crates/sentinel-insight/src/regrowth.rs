@@ -43,7 +43,11 @@ pub fn regrowth(series: &[Point], cleanups: &[CleanupMark]) -> Option<Regrowth> 
     let fresh = pts
         .windows(2)
         .enumerate()
-        .filter(|(_, w)| cleanups.iter().any(|c| c.at_ms > w[0].at_ms && c.at_ms <= w[1].at_ms))
+        .filter(|(_, w)| {
+            cleanups
+                .iter()
+                .any(|c| c.at_ms > w[0].at_ms && c.at_ms <= w[1].at_ms)
+        })
         .map(|(i, _)| i + 1)
         .next_back();
     if let Some(i) = fresh {

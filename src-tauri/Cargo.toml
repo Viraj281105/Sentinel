@@ -21,6 +21,7 @@ sentinel-devenv = { path = "../crates/sentinel-devenv" }
 sentinel-inventory = { path = "../crates/sentinel-inventory" }
 sentinel-quarantine = { path = "../crates/sentinel-quarantine" }
 sentinel-delete = { path = "../crates/sentinel-delete" }
+sentinel-insight = { path = "../crates/sentinel-insight" }
 sentinel-cleanup = { path = "../crates/sentinel-cleanup" }
 sentinel-containers = { path = "../crates/sentinel-containers" }
 sentinel-safety = { path = "../crates/sentinel-safety" }

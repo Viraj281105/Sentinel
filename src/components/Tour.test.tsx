@@ -11,6 +11,7 @@ function backend() {
   mockIPC(
     (cmd) => {
       if (cmd === "scan_status") return { running: null, last: null };
+      if (cmd === "growth_causes") return { state: "needsHistory" };
       if (cmd === "quarantine_contents") return { root: "C:\\q", operations: [], problems: [] };
       if (cmd === "preferences") return { lowSpaceAlerts: false, runInBackground: false, startWithWindows: false, idleDays: 90 };
       if (cmd === "app_info")

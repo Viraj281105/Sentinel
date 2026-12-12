@@ -453,6 +453,27 @@ export function installMockBackend() {
           return drives;
         case "drive_trends":
           return drives.map((d) => ({ root: d.root, sinceMs: now - 29 * DAY, freeChangeBytes: -14 * GB, samples: 24 }));
+        case "growth_causes":
+          return {
+            state: "ready",
+            root: "C:\\",
+            sinceMs: Date.now() - 7 * DAY,
+            netChangeBytes: 24 * 1024 * MB,
+            unexplainedBytes: 0,
+            causes: [
+              {
+                kind: { type: "projectArtifact", project: "app", ecosystem: "rust" },
+                label: "target in project app",
+                path: "D:\\Projects\\app\\target",
+                direction: "grew",
+                bytes: 22 * 1024 * MB,
+                shareOfGrowth: 0.9,
+                regrowth: { bytesPerWeek: 6 * 1024 * MB, basis: 4 },
+                rebuild: { kind: "rebuild", text: "The next cargo build compiles it again." },
+                cleanup: { providerId: "cargo-incremental", project: "D:\\Projects\\app" },
+              },
+            ],
+          };
         case "drive_history":
           return history;
         case "scan_status":

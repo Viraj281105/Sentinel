@@ -46,12 +46,23 @@ pub struct KnownPlace {
 #[serde(rename_all = "camelCase", tag = "type")]
 #[ts(export)]
 pub enum CauseKind {
-    ProjectArtifact { project: String, ecosystem: String },
-    PackageCache { tool: String },
-    Runtime { name: String },
-    ContainerDisk { engine: String },
+    ProjectArtifact {
+        project: String,
+        ecosystem: String,
+    },
+    PackageCache {
+        tool: String,
+    },
+    Runtime {
+        name: String,
+    },
+    ContainerDisk {
+        engine: String,
+    },
     /// Anything else. `category` is the classifier's name when there is one; never a guess.
-    Other { category: Option<String> },
+    Other {
+        category: Option<String>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
@@ -137,7 +148,11 @@ pub fn explain(
 }
 
 fn one(c: &ContributorInput, projects: &[ProjectInput], known: &[KnownPlace], total: u64) -> Cause {
-    let direction = if c.change_bytes > 0 { Direction::Grew } else { Direction::Shrank };
+    let direction = if c.change_bytes > 0 {
+        Direction::Grew
+    } else {
+        Direction::Shrank
+    };
     let bytes = c.change_bytes.unsigned_abs();
     let share = (direction == Direction::Grew && total > 0)
         .then(|| (bytes as f64 / total as f64).min(1.0) as f32);
@@ -172,7 +187,11 @@ fn one(c: &ContributorInput, projects: &[ProjectInput], known: &[KnownPlace], to
             }),
         )
     } else {
-        (CauseKind::Other { category: None }, last_name(&c.path), None)
+        (
+            CauseKind::Other { category: None },
+            last_name(&c.path),
+            None,
+        )
     };
 
     let regrowth = (direction == Direction::Grew)

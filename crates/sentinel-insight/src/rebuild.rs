@@ -39,15 +39,41 @@ fn cost(kind: RebuildKind, text: &str) -> RebuildCost {
 pub fn rebuild_cost(kind: &CauseKind) -> RebuildCost {
     match kind {
         CauseKind::ProjectArtifact { ecosystem, .. } => match ecosystem.as_str() {
-            "rust" => cost(RebuildKind::Rebuild, "The next cargo build compiles it again."),
-            "node" => cost(RebuildKind::Redownload, "npm, Yarn or pnpm install fetches the packages again."),
-            "python" => cost(RebuildKind::Redownload, "Recreating the environment installs the packages again."),
-            "dotNet" | "java" | "go" => cost(RebuildKind::Rebuild, "The next build produces it again."),
-            _ => cost(RebuildKind::Rebuild, "The project's own tool produces it again."),
+            "rust" => cost(
+                RebuildKind::Rebuild,
+                "The next cargo build compiles it again.",
+            ),
+            "node" => cost(
+                RebuildKind::Redownload,
+                "npm, Yarn or pnpm install fetches the packages again.",
+            ),
+            "python" => cost(
+                RebuildKind::Redownload,
+                "Recreating the environment installs the packages again.",
+            ),
+            "dotNet" | "java" | "go" => {
+                cost(RebuildKind::Rebuild, "The next build produces it again.")
+            }
+            _ => cost(
+                RebuildKind::Rebuild,
+                "The project's own tool produces it again.",
+            ),
         },
-        CauseKind::PackageCache { .. } => cost(RebuildKind::Redownload, "Packages are downloaded again the next time they are needed."),
-        CauseKind::Runtime { .. } => cost(RebuildKind::Redownload, "The runtime has to be installed again if a project needs it."),
-        CauseKind::ContainerDisk { .. } => cost(RebuildKind::Redownload, "Images are pulled again; volumes hold data that may not come back."),
-        CauseKind::Other { .. } => cost(RebuildKind::Unknown, "Sentinel does not know whether this can be recreated."),
+        CauseKind::PackageCache { .. } => cost(
+            RebuildKind::Redownload,
+            "Packages are downloaded again the next time they are needed.",
+        ),
+        CauseKind::Runtime { .. } => cost(
+            RebuildKind::Redownload,
+            "The runtime has to be installed again if a project needs it.",
+        ),
+        CauseKind::ContainerDisk { .. } => cost(
+            RebuildKind::Redownload,
+            "Images are pulled again; volumes hold data that may not come back.",
+        ),
+        CauseKind::Other { .. } => cost(
+            RebuildKind::Unknown,
+            "Sentinel does not know whether this can be recreated.",
+        ),
     }
 }

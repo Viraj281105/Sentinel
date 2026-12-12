@@ -11,6 +11,7 @@ mod cache_roots;
 mod commands;
 mod db;
 mod history;
+mod insight;
 mod logging;
 mod lowspace;
 mod plugins;
@@ -212,6 +213,7 @@ pub fn run() {
             commands::history::growth_history,
             commands::history::folder_history,
             commands::history::anomaly_report,
+            commands::history::growth_causes,
             commands::query::query_saved_analysis,
             commands::plugins::plugins_list,
             commands::plugins::plugin_inspect,

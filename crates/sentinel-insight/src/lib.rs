@@ -6,8 +6,8 @@
 //! or place is `Other`, never guessed. And a rate is only stated with enough history behind it.
 
 mod cause;
-mod regrowth;
 mod rebuild;
+mod regrowth;
 
 pub use cause::{
     ArtifactInput, Cause, CauseKind, CleanupHint, ContributorInput, Direction, KnownPlace,

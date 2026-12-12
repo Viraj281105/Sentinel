@@ -4,6 +4,7 @@ import type { Drive } from "../bindings/Drive";
 import type { DriveHistory } from "../bindings/DriveHistory";
 import type { RecoveryPlan } from "../bindings/RecoveryPlan";
 import { Ring, TrendChart } from "../components/charts";
+import { GrowthCauses } from "../components/GrowthCauses";
 import {
   Badge,
   Button,
@@ -294,6 +295,7 @@ export function Overview({ onNavigate }: { onNavigate: Navigate }) {
         />
       </StatStrip>
       {locations.status === "error" && <ErrorNote message={locations.message} />}
+      <GrowthCauses onNavigate={onNavigate} />
       <div className="stagger grid gap-4 lg:grid-cols-[1.35fr_1fr]">
         <Panel title="Storage" icon={HardDrive}>
           {drives.status === "loading" && <Loading />}

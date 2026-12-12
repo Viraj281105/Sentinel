@@ -23,6 +23,7 @@ import type { PlanRunResponse } from "../bindings/PlanRunResponse";
 import type { Preferences } from "../bindings/Preferences";
 import type { Inspection } from "../bindings/Inspection";
 import type { PluginSummary } from "../bindings/PluginSummary";
+import type { GrowthCauses } from "../bindings/GrowthCauses";
 import type { PurgeResponse } from "../bindings/PurgeResponse";
 import type { PreviewResponse } from "../bindings/PreviewResponse";
 import type { ProjectSearch } from "../bindings/ProjectSearch";
@@ -95,6 +96,7 @@ export const ipc = {
     invoke<DeleteRunResponse>("cleanup_delete_run", { provider, approved, confirmation }),
   projectDeleteRun: (projects: string[], approved: string[], confirmation: string, provider: string | null = null) =>
     invoke<DeleteRunResponse>("project_delete_run", { projects, approved, confirmation, provider }),
+  growthCauses: (scanId: number | null = null) => invoke<GrowthCauses>("growth_causes", { scanId }),
   quarantineContents: () => invoke<QuarantineContents>("quarantine_contents"),
   quarantineRestore: (operationId: string, index: number) =>
     invoke<ManifestEntry>("quarantine_restore", { operationId, index }),

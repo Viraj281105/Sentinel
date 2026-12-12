@@ -78,6 +78,8 @@ function backend(opts: { history?: DriveHistory[]; historyFails?: boolean } = {}
         return [drive("C:\\", 30, true), drive("D:\\", 360, false)];
       case "drive_trends":
         return [];
+      case "growth_causes":
+        return { state: "needsHistory" };
       case "drive_history":
         if (opts.historyFails) throw { kind: "database", message: "The history could not be read." };
         return opts.history ?? [{ root: "C:\\", points: [point(1, 40), point(5, 35)] }];
