@@ -255,6 +255,7 @@ pub fn run() {
             commands::history::folder_history,
             commands::history::anomaly_report,
             commands::history::growth_causes,
+            commands::projects::stale_git_worktrees,
             commands::query::query_saved_analysis,
             commands::plugins::plugins_list,
             commands::plugins::plugin_inspect,

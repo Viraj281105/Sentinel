@@ -16,6 +16,7 @@ mod jvm;
 mod model;
 mod parse;
 mod version;
+mod worktrees;
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -42,6 +43,7 @@ pub use model::{
     RuntimeRequirement,
 };
 pub use version::{Satisfies, parse_version, satisfies};
+pub use worktrees::{GitError, Worktree, removal_command, stale_worktrees};
 
 /// Folder names never searched for projects: dependency stores, VCS data and caches.
 const SKIP_ANYWHERE: &[&str] = &[

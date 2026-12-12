@@ -21,6 +21,7 @@ import type { Project } from "../bindings/Project";
 import type { ProjectSearch } from "../bindings/ProjectSearch";
 import { JvmCaches } from "../components/JvmCaches";
 import { ProjectCleanup } from "../components/ProjectCleanup";
+import { WorktreesPanel } from "../components/WorktreesPanel";
 import { RuntimeInventory } from "../components/RuntimeInventory";
 import {
   Badge,
@@ -356,6 +357,7 @@ export function Projects() {
                     idleDays={idleDays}
                   />
                 )}
+                {projects.some((p) => p.git) && <WorktreesPanel />}
                 {projects.length === 0 ? (
                   foldersPanel
                 ) : (

@@ -26,6 +26,7 @@ import type { PluginSummary } from "../bindings/PluginSummary";
 import type { GrowthCauses } from "../bindings/GrowthCauses";
 import type { PurgeResponse } from "../bindings/PurgeResponse";
 import type { PreviewResponse } from "../bindings/PreviewResponse";
+import type { RepoWorktrees } from "../bindings/RepoWorktrees";
 import type { ProjectSearch } from "../bindings/ProjectSearch";
 import type { ProtectedLocation } from "../bindings/ProtectedLocation";
 import type { ProviderInfo } from "../bindings/ProviderInfo";
@@ -78,6 +79,7 @@ export const ipc = {
   auditLog: (limit: number, before: number | null = null) => invoke<AuditEntry[]>("audit_log", { limit, before }),
   auditVerify: () => invoke<AuditIntegrity>("audit_verify"),
   projectSearches: () => invoke<ProjectSearch[]>("project_searches"),
+  staleGitWorktrees: () => invoke<RepoWorktrees[]>("stale_git_worktrees"),
   findProjects: (root: string) => invoke<ProjectSearch>("find_projects", { root }),
   removeProjectSearch: (root: string) => invoke<boolean>("remove_project_search", { root }),
   jvmCaches: () => invoke<JvmAnalysis>("jvm_caches"),

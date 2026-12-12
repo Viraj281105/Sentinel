@@ -198,3 +198,43 @@ mod tests {
         }
     }
 }
+
+/// The linked Git worktrees of one project that are safe to remove, and the command for each.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct RepoWorktrees {
+    pub project: String,
+    pub worktrees: Vec<sentinel_devenv::Worktree>,
+    /// Set when Git could not read this project, so an empty list is not mistaken for "none".
+    pub problem: Option<String>,
+}
+
+/// Look for stale Git worktrees in the projects already found. Runs Git read-only with fixed
+/// arguments and removes nothing: each result carries the command for the person to run.
+#[tauri::command]
+pub(crate) fn stale_git_worktrees(
+    state: State<'_, AppState>,
+) -> Result<Vec<RepoWorktrees>, CommandError> {
+    let idle = crate::prefs::idle_days(&state.db);
+    let now = now_ms();
+    let mut out = Vec::new();
+    for s in saved_searches(&state.db)? {
+        for p in s.detection.projects.iter().filter(|p| p.git) {
+            match sentinel_devenv::stale_worktrees(std::path::Path::new(&p.path), idle, now) {
+                Ok(w) if w.is_empty() => {}
+                Ok(worktrees) => out.push(RepoWorktrees {
+                    project: p.path.clone(),
+                    worktrees,
+                    problem: None,
+                }),
+                Err(e) => out.push(RepoWorktrees {
+                    project: p.path.clone(),
+                    worktrees: vec![],
+                    problem: Some(e.to_string()),
+                }),
+            }
+        }
+    }
+    Ok(out)
+}
