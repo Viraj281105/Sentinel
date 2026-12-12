@@ -36,6 +36,7 @@ const KIND: Record<AuditKind, string> = {
   restore: "Restored from quarantine",
   purge: "Expired quarantine removed",
   plugin: "Plugin changed",
+  delete: "Deleted at once",
 };
 
 const KIND_ICON: Record<AuditKind, LucideIcon> = {
@@ -44,6 +45,7 @@ const KIND_ICON: Record<AuditKind, LucideIcon> = {
   restore: RotateCcw,
   purge: Trash2,
   plugin: Puzzle,
+  delete: Trash2,
 };
 
 const OUTCOME: Record<Outcome, string> = {

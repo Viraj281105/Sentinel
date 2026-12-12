@@ -48,6 +48,51 @@ fn db_sink(db: &Db) -> impl FnMut(sentinel_store::NewAuditRecord) -> Result<i64,
 pub struct CleanupRunResponse {
     pub operation_id: String,
     pub manifest: Manifest,
+    /// Change in free space on the drives involved, measured before and after the run.
+    /// Quarantine is a move, so this is normally about zero; it is not the size of what moved.
+    #[ts(type = "number | null")]
+    pub free_gained_bytes: Option<i64>,
+}
+
+/// Free space on the drives that hold the given paths, measured now.
+pub(crate) struct GainMeter {
+    roots: Vec<String>,
+    before: Option<u64>,
+}
+
+fn drive_roots(paths: &[String]) -> Vec<String> {
+    let mut roots: Vec<String> = paths
+        .iter()
+        .filter_map(|p| {
+            let b = p.as_bytes();
+            (b.len() >= 2 && b[1] == b':' && b[0].is_ascii_alphabetic())
+                .then(|| format!("{}:\\", (b[0] as char).to_ascii_uppercase()))
+        })
+        .collect();
+    roots.sort();
+    roots.dedup();
+    roots
+}
+
+fn total_free(roots: &[String]) -> Option<u64> {
+    roots
+        .iter()
+        .map(|r| sentinel_scanner::drives::free_bytes(r))
+        .sum::<Option<u64>>()
+}
+
+impl GainMeter {
+    pub(crate) fn start(paths: &[String]) -> Self {
+        let roots = drive_roots(paths);
+        let before = total_free(&roots);
+        Self { roots, before }
+    }
+
+    pub(crate) fn finish(self) -> Option<i64> {
+        let after = total_free(&self.roots)?;
+        let before = self.before?;
+        Some(i64::try_from(after).ok()? - i64::try_from(before).ok()?)
+    }
 }
 
 fn run(
@@ -96,6 +141,7 @@ pub(crate) fn run_with(
     Ok(CleanupRunResponse {
         operation_id,
         manifest,
+        free_gained_bytes: None,
     })
 }
 
@@ -108,9 +154,14 @@ pub(crate) async fn cleanup_run(
 ) -> Result<CleanupRunResponse, CommandError> {
     let q = quarantine(&state)?;
     let (policy, db, user) = (state.policy.clone(), state.db.clone(), state.user.clone());
-    tauri::async_runtime::spawn_blocking(move || run(&q, &policy, &db, &user, &provider, &approved))
-        .await
-        .map_err(|e| CommandError::internal("moving items to quarantine", e))?
+    let meter = GainMeter::start(&approved);
+    let mut res = tauri::async_runtime::spawn_blocking(move || {
+        run(&q, &policy, &db, &user, &provider, &approved)
+    })
+    .await
+    .map_err(|e| CommandError::internal("moving items to quarantine", e))??;
+    res.free_gained_bytes = meter.finish();
+    Ok(res)
 }
 
 /// Most projects one request may name.
@@ -143,12 +194,15 @@ pub(crate) async fn project_cleanup_run(
         ));
     }
     let (policy, db, user) = (state.policy.clone(), state.db.clone(), state.user.clone());
-    tauri::async_runtime::spawn_blocking(move || {
+    let meter = GainMeter::start(&approved);
+    let mut res = tauri::async_runtime::spawn_blocking(move || {
         let provider = ProjectArtifacts::for_projects(&paths, now_ms());
         run_with(&q, &policy, &db, &user, &provider, &approved)
     })
     .await
-    .map_err(|e| CommandError::internal("moving project folders to quarantine", e))?
+    .map_err(|e| CommandError::internal("moving project folders to quarantine", e))??;
+    res.free_gained_bytes = meter.finish();
+    Ok(res)
 }
 
 #[derive(Debug, Clone, Serialize, TS)]

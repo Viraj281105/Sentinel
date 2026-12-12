@@ -22,6 +22,7 @@ const provider: ProviderInfo = {
   onRemoval: "Programs recreate temporary files when they need them.",
   minAgeDays: 7,
   canClean: true,
+  rebuildable: false,
   note: null,
   plugin: null,
 };
@@ -73,7 +74,7 @@ function mockBackend(opts: { failPreview?: boolean; restoreRefused?: boolean } =
         return { preview, operationId: "op-1", auditSeq: 42 };
       case "cleanup_run": {
         contents = { ...contents, operations: [manifest] };
-        const res: CleanupRunResponse = { operationId: "op-run", manifest };
+        const res: CleanupRunResponse = { operationId: "op-run", manifest, freeGainedBytes: 0 };
         return res;
       }
       case "quarantine_contents":
@@ -132,7 +133,7 @@ describe("Cleanup page", () => {
     await renderTypes();
     await previewNow();
     expect(screen.getByText(/Recorded in Activity as entry 42/)).toBeInTheDocument();
-    expect(screen.getByText(/by moving 2 items \(12 files\) to quarantine/)).toBeInTheDocument();
+    expect(screen.getByText(/2 items, 12 files/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: /Kept \(2\)/ }));
     expect(screen.getByText("Kept: changed 2 days ago")).toBeInTheDocument();
     expect(screen.getByText("Protected: contains a protected item: .git")).toBeInTheDocument();
@@ -290,7 +291,7 @@ describe("Cleanup preview, one of each", () => {
     });
     await renderTypes();
     await previewNow();
-    expect(screen.getByText(/by moving 1 item \(1 file\) to quarantine/)).toBeInTheDocument();
+    expect(screen.getByText(/1 item, 1 file/)).toBeInTheDocument();
     expect(screen.getByText(/1 item \(50\.0 MB\) would be kept/)).toBeInTheDocument();
   });
 });

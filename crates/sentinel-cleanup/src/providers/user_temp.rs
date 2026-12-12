@@ -44,6 +44,7 @@ impl CleanupProvider for UserTemp {
             can_clean: true,
             note: None,
             plugin: None,
+            rebuildable: false,
         }
     }
 

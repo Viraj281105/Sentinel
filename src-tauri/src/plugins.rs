@@ -877,8 +877,17 @@ mod tests {
             source: e.source.clone(),
             path: e.path.clone(),
         }];
-        let out = recovery::execute(&q, &f.policy, &f.db, "tester", &plugin_only, &[], &approved)
-            .unwrap();
+        let out = recovery::execute(
+            &q,
+            &f.policy,
+            &f.db,
+            "tester",
+            &plugin_only,
+            &[],
+            &approved,
+            false,
+        )
+        .unwrap();
         let run = out.parts[0]
             .run
             .as_ref()

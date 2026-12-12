@@ -76,6 +76,7 @@ export function ProjectCleanup({ projects, bytes }: Props) {
           response={state.response}
           providerName="Rebuildable folders in inactive projects"
           onRun={(paths) => ipc.projectCleanupRun(state.projects, paths)}
+          onDelete={(paths, word) => ipc.projectDeleteRun(state.projects, paths, word)}
           onMoved={() => undefined}
         />
       )}

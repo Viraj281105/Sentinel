@@ -135,6 +135,7 @@ function ProviderCard({ info, onMoved }: { info: ProviderInfo; onMoved: () => vo
           response={state.response}
           providerName={info.name}
           onRun={(paths) => ipc.cleanupRun(info.id, paths)}
+          onDelete={info.rebuildable ? (paths, word) => ipc.cleanupDeleteRun(info.id, paths, word) : undefined}
           onMoved={onMoved}
         />
       )}

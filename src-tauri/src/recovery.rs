@@ -29,6 +29,8 @@ pub struct Considered {
     pub source: String,
     pub name: String,
     pub risk: Risk,
+    /// Items from this source may be deleted at once (rebuildable output).
+    pub rebuildable: bool,
     #[ts(type = "number")]
     pub eligible_items: u64,
     #[ts(type = "number")]
@@ -81,6 +83,7 @@ pub(crate) fn gather(
             source: info.id.to_owned(),
             name: crate::plugins::display_name(&info),
             risk: info.risk,
+            rebuildable: info.rebuildable,
             eligible_items: found.len() as u64,
             eligible_bytes: found.iter().map(|c| c.bytes).sum(),
             note: pv
@@ -131,6 +134,7 @@ pub(crate) fn build(
             source: "project-artifacts".into(),
             name: "Rebuildable folders in inactive projects".into(),
             risk: Risk::MediumRisk,
+            rebuildable: true,
             eligible_items: 0,
             eligible_bytes: 0,
             note: Some(
@@ -165,6 +169,8 @@ pub struct RunPart {
     pub source: String,
     pub source_name: String,
     pub run: Option<CleanupRunResponse>,
+    /// Set instead of `run` when this source was deleted at once rather than quarantined.
+    pub deleted: Option<sentinel_delete::DeleteReport>,
     /// Why nothing was moved for this source, if so.
     pub error: Option<String>,
 }
@@ -174,6 +180,9 @@ pub struct RunPart {
 #[ts(export)]
 pub struct PlanRunResponse {
     pub parts: Vec<RunPart>,
+    /// Change in free space on the drives involved, measured before and after the run.
+    #[ts(type = "number | null")]
+    pub free_gained_bytes: Option<i64>,
 }
 
 const PROJECTS_SOURCE: &str = "project-artifacts";
@@ -189,6 +198,7 @@ pub(crate) fn execute(
     providers: &[Box<dyn CleanupProvider>],
     project_paths: &[PathBuf],
     approved: &[ApprovedItem],
+    delete: bool,
 ) -> Result<PlanRunResponse, CommandError> {
     if approved.is_empty() || approved.len() > MAX_ITEMS {
         return Err(CommandError::new(
@@ -224,6 +234,7 @@ pub(crate) fn execute(
             source: source.to_owned(),
             source_name: source.to_owned(),
             run: None,
+            deleted: None,
             error: Some(why.to_owned()),
         };
         let Some(provider) = provider else {
@@ -244,15 +255,26 @@ pub(crate) fn execute(
             source: source.to_owned(),
             source_name: crate::plugins::display_name(&info),
             run: None,
+            deleted: None,
             error: None,
         };
-        match run_with(q, policy, db, user, provider, &paths) {
-            Ok(r) => part.run = Some(r),
-            Err(e) => part.error = Some(e.message),
+        if delete {
+            match crate::commands::delete::run_delete(policy, db, user, provider, &paths) {
+                Ok((_, r)) => part.deleted = Some(r),
+                Err(e) => part.error = Some(e.message),
+            }
+        } else {
+            match run_with(q, policy, db, user, provider, &paths) {
+                Ok(r) => part.run = Some(r),
+                Err(e) => part.error = Some(e.message),
+            }
         }
         parts.push(part);
     }
-    Ok(PlanRunResponse { parts })
+    Ok(PlanRunResponse {
+        parts,
+        free_gained_bytes: None,
+    })
 }
 
 #[cfg(test)]
@@ -334,7 +356,16 @@ mod tests {
     ) -> Result<PlanRunResponse, CommandError> {
         let policy = Policy::new(ProtectedSet::new());
         let _ = now;
-        execute(q, &policy, db, "tester", &providers(dir), &[], approved)
+        execute(
+            q,
+            &policy,
+            db,
+            "tester",
+            &providers(dir),
+            &[],
+            approved,
+            false,
+        )
     }
 
     fn item(source: &str, path: &std::path::Path) -> ApprovedItem {

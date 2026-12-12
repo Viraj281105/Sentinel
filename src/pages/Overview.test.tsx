@@ -41,9 +41,9 @@ const plan: RecoveryPlan = {
     notes: [],
   },
   considered: [
-    { source: "npm-cache", name: "npm cache", risk: "safe", eligibleItems: 3, eligibleBytes: 5.6 * GB, note: null },
-    { source: "temp", name: "Temporary files", risk: "safe", eligibleItems: 0, eligibleBytes: 0, note: "Stopped early." },
-    { source: "risky", name: "Risky things", risk: "mediumRisk", eligibleItems: 4, eligibleBytes: 3 * GB, note: null },
+    { source: "npm-cache", name: "npm cache", risk: "safe", rebuildable: true, eligibleItems: 3, eligibleBytes: 5.6 * GB, note: null },
+    { source: "temp", name: "Temporary files", risk: "safe", rebuildable: true, eligibleItems: 0, eligibleBytes: 0, note: "Stopped early." },
+    { source: "risky", name: "Risky things", risk: "mediumRisk", rebuildable: true, eligibleItems: 4, eligibleBytes: 3 * GB, note: null },
   ],
 };
 

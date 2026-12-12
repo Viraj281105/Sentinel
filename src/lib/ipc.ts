@@ -6,6 +6,7 @@ import type { AppInfo } from "../bindings/AppInfo";
 import type { AuditEntry } from "../bindings/AuditEntry";
 import type { AuditIntegrity } from "../bindings/AuditIntegrity";
 import type { CleanupRunResponse } from "../bindings/CleanupRunResponse";
+import type { DeleteRunResponse } from "../bindings/DeleteRunResponse";
 import type { DirListing } from "../bindings/DirListing";
 import type { DependencyGraph } from "../bindings/DependencyGraph";
 import type { DockerOverview } from "../bindings/DockerOverview";
@@ -53,8 +54,8 @@ export const ipc = {
     invoke<QueryResult>("query_saved_analysis", { scanId, queryJson }),
   planRecovery: (targetBytes: number, maxRisk: Risk) =>
     invoke<RecoveryPlan>("plan_recovery", { targetBytes, maxRisk }),
-  runRecoveryPlan: (approved: { source: string; path: string }[]) =>
-    invoke<PlanRunResponse>("run_recovery_plan", { approved }),
+  runRecoveryPlan: (approved: { source: string; path: string }[], del = false, confirmation: string | null = null) =>
+    invoke<PlanRunResponse>("run_recovery_plan", { approved, delete: del, confirmation }),
   preferences: () => invoke<Preferences>("preferences"),
   setPreferences: (preferences: Preferences) => invoke<Preferences>("set_preferences", { preferences }),
   pluginsList: () => invoke<PluginSummary[]>("plugins_list"),
@@ -84,6 +85,10 @@ export const ipc = {
     invoke<CleanupRunResponse>("project_cleanup_run", { projects, approved }),
   cleanupRun: (provider: string, approved: string[]) =>
     invoke<CleanupRunResponse>("cleanup_run", { provider, approved }),
+  cleanupDeleteRun: (provider: string, approved: string[], confirmation: string) =>
+    invoke<DeleteRunResponse>("cleanup_delete_run", { provider, approved, confirmation }),
+  projectDeleteRun: (projects: string[], approved: string[], confirmation: string) =>
+    invoke<DeleteRunResponse>("project_delete_run", { projects, approved, confirmation }),
   quarantineContents: () => invoke<QuarantineContents>("quarantine_contents"),
   quarantineRestore: (operationId: string, index: number) =>
     invoke<ManifestEntry>("quarantine_restore", { operationId, index }),

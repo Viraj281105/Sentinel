@@ -143,11 +143,11 @@ const largest: LargeFileView[] = [
 ];
 
 const providers: ProviderInfo[] = [
-  { id: "temp", name: "Temporary files", category: "temporaryFiles", risk: "safe", description: "Files programs left in your temporary folder.", onRemoval: "Programs recreate what they need.", minAgeDays: 7, canClean: true, note: null, plugin: null },
-  { id: "npm-cache", name: "npm cache", category: "packageCaches", risk: "safe", description: "Packages npm downloaded before.", onRemoval: "npm downloads them again when needed.", minAgeDays: 1, canClean: true, note: null, plugin: null },
-  { id: "yarn-cache", name: "Yarn cache", category: "packageCaches", risk: "safe", description: "Packages Yarn downloaded before.", onRemoval: "Yarn downloads them again when needed.", minAgeDays: 1, canClean: true, note: null, plugin: null },
-  { id: "pip-cache", name: "pip cache", category: "packageCaches", risk: "lowRisk", description: "Wheels pip downloaded or built.", onRemoval: "pip downloads or builds them again.", minAgeDays: 1, canClean: true, note: null, plugin: null },
-  { id: "pnpm-store", name: "pnpm store", category: "packageCaches", risk: "mediumRisk", description: "pnpm's shared package store.", onRemoval: "Projects need a fresh install.", minAgeDays: 1, canClean: false, note: "Use pnpm store prune instead.", plugin: null },
+  { id: "temp", name: "Temporary files", category: "temporaryFiles", risk: "safe", description: "Files programs left in your temporary folder.", onRemoval: "Programs recreate what they need.", minAgeDays: 7, canClean: true, rebuildable: false, note: null, plugin: null },
+  { id: "npm-cache", name: "npm cache", category: "packageCaches", risk: "safe", description: "Packages npm downloaded before.", onRemoval: "npm downloads them again when needed.", minAgeDays: 1, canClean: true, rebuildable: true, note: null, plugin: null },
+  { id: "yarn-cache", name: "Yarn cache", category: "packageCaches", risk: "safe", description: "Packages Yarn downloaded before.", onRemoval: "Yarn downloads them again when needed.", minAgeDays: 1, canClean: true, rebuildable: true, note: null, plugin: null },
+  { id: "pip-cache", name: "pip cache", category: "packageCaches", risk: "lowRisk", description: "Wheels pip downloaded or built.", onRemoval: "pip downloads or builds them again.", minAgeDays: 1, canClean: true, rebuildable: true, note: null, plugin: null },
+  { id: "pnpm-store", name: "pnpm store", category: "packageCaches", risk: "mediumRisk", description: "pnpm's shared package store.", onRemoval: "Projects need a fresh install.", minAgeDays: 1, canClean: false, rebuildable: false, note: "Use pnpm store prune instead.", plugin: null },
 ];
 
 function preview(provider: string): PreviewResponse {
@@ -181,11 +181,11 @@ function preview(provider: string): PreviewResponse {
 const plan = (target: number, maxRisk: RecoveryPlan["plan"]["maxRisk"]): RecoveryPlan => ({
   generatedAtMs: now,
   considered: [
-    { source: "npm-cache", name: "npm cache", risk: "safe", eligibleItems: 412, eligibleBytes: 5.6 * GB, note: null },
-    { source: "yarn-cache", name: "Yarn cache", risk: "safe", eligibleItems: 88, eligibleBytes: 0.6 * GB, note: null },
-    { source: "temp", name: "Temporary files", risk: "safe", eligibleItems: 1142, eligibleBytes: 6.9 * GB, note: null },
-    { source: "pip-cache", name: "pip cache", risk: "lowRisk", eligibleItems: 61, eligibleBytes: 0.4 * GB, note: null },
-    { source: "projects", name: "Inactive projects", risk: "lowRisk", eligibleItems: 3, eligibleBytes: 1.15 * GB, note: null },
+    { source: "npm-cache", name: "npm cache", risk: "safe", rebuildable: true, eligibleItems: 412, eligibleBytes: 5.6 * GB, note: null },
+    { source: "yarn-cache", name: "Yarn cache", risk: "safe", rebuildable: true, eligibleItems: 88, eligibleBytes: 0.6 * GB, note: null },
+    { source: "temp", name: "Temporary files", risk: "safe", rebuildable: true, eligibleItems: 1142, eligibleBytes: 6.9 * GB, note: null },
+    { source: "pip-cache", name: "pip cache", risk: "lowRisk", rebuildable: true, eligibleItems: 61, eligibleBytes: 0.4 * GB, note: null },
+    { source: "projects", name: "Inactive projects", risk: "lowRisk", rebuildable: true, eligibleItems: 3, eligibleBytes: 1.15 * GB, note: null },
   ],
   plan: {
     targetBytes: target,
@@ -492,7 +492,7 @@ export function installMockBackend() {
         case "plan_recovery":
           return plan(a.targetBytes as number, a.maxRisk as RecoveryPlan["plan"]["maxRisk"]);
         case "run_recovery_plan":
-          return { parts: [] };
+          return { parts: [], freeGainedBytes: 0 };
         case "preferences":
           return prefs;
         case "set_preferences":
@@ -508,7 +508,14 @@ export function installMockBackend() {
           return preview("temp");
         case "cleanup_run":
         case "project_cleanup_run":
-          return { operationId: "op-run", manifest: firstOp };
+          return { operationId: "op-run", manifest: firstOp, freeGainedBytes: 0 };
+        case "cleanup_delete_run":
+        case "project_delete_run":
+          return {
+            operationId: "op-del",
+            report: { deleted: [], skipped: [], bytesDeleted: 0 },
+            freeGainedBytes: 0,
+          };
         case "audit_log":
           return a.before ? [] : audit;
         case "audit_verify":

@@ -51,3 +51,17 @@ fn unused_letter_reports_unknown_without_space() {
     assert!(d.space.is_none());
     assert!(!d.is_system);
 }
+
+#[test]
+fn free_bytes_matches_query_drive() {
+    let d = query_drive(r"C:\");
+    let expected = d.space.map(|s| s.free_bytes);
+    let got = sentinel_scanner::drives::free_bytes(r"C:\");
+    // Free space can move between the two calls; they must agree to within 1 GiB.
+    let (a, b) = (expected.unwrap(), got.unwrap());
+    assert!(a.abs_diff(b) < (1 << 30), "{a} vs {b}");
+    assert_eq!(
+        sentinel_scanner::drives::free_bytes("Z:\\nonexistent"),
+        None
+    );
+}

@@ -21,6 +21,7 @@ const response: PreviewResponse = {
       onRemoval: "",
       minAgeDays: 90,
       canClean: true,
+      rebuildable: true,
       note: null,
       plugin: null,
     },

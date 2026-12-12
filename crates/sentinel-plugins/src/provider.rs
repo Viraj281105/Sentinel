@@ -129,6 +129,8 @@ impl CleanupProvider for DeclarativeProvider {
                  you move anything.",
                 m.name, m.author
             )),
+            // Plugins never qualify for immediate deletion (ADR 0002).
+            rebuildable: false,
             plugin: Some(PluginLabel {
                 plugin_id: m.id.clone(),
                 plugin_name: m.name.clone(),

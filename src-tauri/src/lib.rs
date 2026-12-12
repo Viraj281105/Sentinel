@@ -211,6 +211,8 @@ pub fn run() {
             commands::containers::docker_overview,
             commands::containers::wsl_distros,
             commands::quarantine::cleanup_run,
+            commands::delete::cleanup_delete_run,
+            commands::delete::project_delete_run,
             commands::quarantine::project_cleanup_run,
             commands::cleanup::project_cleanup_preview,
             commands::recovery::plan_recovery,

@@ -134,6 +134,7 @@ impl CleanupProvider for ProjectArtifacts {
                     .into(),
             ),
             plugin: None,
+            rebuildable: true,
         }
     }
 

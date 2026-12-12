@@ -35,6 +35,8 @@ pub enum AuditKind {
     /// A plugin was approved, replaced, switched on or off, or removed. The details say
     /// which, and carry the plugin's fingerprint.
     Plugin,
+    /// Rebuildable output removed at once, with no way back.
+    Delete,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

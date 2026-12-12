@@ -68,6 +68,10 @@ pub struct ProviderInfo {
     /// False for analysis-only providers: they are previewed but nothing is ever
     /// eligible, and the executor refuses them.
     pub can_clean: bool,
+    /// The tool that produced these items makes them again, so they may be deleted at once
+    /// when the person chooses that for a run (ADR 0002). False unless a built-in cleanup type
+    /// says otherwise; plugins are never rebuildable.
+    pub rebuildable: bool,
     /// Why an analysis-only provider cannot clean, or other context worth showing.
     pub note: Option<String>,
     /// Set when the provider comes from a plugin rather than being built in, so that

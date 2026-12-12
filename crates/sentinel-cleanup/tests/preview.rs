@@ -366,3 +366,18 @@ mod caches {
         );
     }
 }
+
+#[test]
+fn only_tool_regenerated_output_is_rebuildable() {
+    use sentinel_cleanup::providers::{CacheKind, PackageCache, UserTemp};
+    for k in [CacheKind::Npm, CacheKind::Yarn, CacheKind::Pip] {
+        assert!(PackageCache::for_system(k).info().rebuildable, "{k:?}");
+    }
+    assert!(!PackageCache::for_system(CacheKind::Pnpm).info().rebuildable);
+    assert!(!UserTemp::for_system().info().rebuildable);
+    assert!(
+        sentinel_cleanup::providers::ProjectArtifacts::for_projects(&[], 0)
+            .info()
+            .rebuildable
+    );
+}
