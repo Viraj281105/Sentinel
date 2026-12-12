@@ -5,13 +5,13 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use sentinel_store::Store;
 
-use crate::commands::error::{CommandError, ErrorKind};
+use crate::error::{CommandError, ErrorKind};
 
-pub(crate) const DB_FILE: &str = "sentinel.db";
+pub const DB_FILE: &str = "sentinel.db";
 
 /// The store plus where it lives. Shared by commands and the scan thread.
 #[derive(Clone)]
-pub(crate) struct Db {
+pub struct Db {
     store: Arc<Mutex<Store>>,
     /// `None` when running on the in-memory fallback.
     pub path: Option<PathBuf>,
@@ -22,7 +22,7 @@ pub(crate) struct Db {
 impl Db {
     /// Open the database in `dir`. If that fails, fall back to an in-memory database so
     /// the app keeps working, and record why history will not be kept.
-    pub(crate) fn open(dir: &Path) -> Result<Self, sentinel_store::StoreError> {
+    pub fn open(dir: &Path) -> Result<Self, sentinel_store::StoreError> {
         let path = dir.join(DB_FILE);
         match Store::open(&path) {
             Ok(store) => Ok(Self::wrap(store, Some(path), None)),
@@ -37,7 +37,7 @@ impl Db {
         }
     }
 
-    pub(crate) fn wrap(store: Store, path: Option<PathBuf>, error: Option<String>) -> Self {
+    pub fn wrap(store: Store, path: Option<PathBuf>, error: Option<String>) -> Self {
         Self {
             store: Arc::new(Mutex::new(store)),
             path,
@@ -45,8 +45,9 @@ impl Db {
         }
     }
 
-    #[cfg(test)]
-    pub(crate) fn in_memory() -> Self {
+    /// A private database for tests of this and other crates.
+    #[doc(hidden)]
+    pub fn in_memory() -> Self {
         #[allow(clippy::expect_used)]
         Self::wrap(
             Store::open_in_memory().expect("in-memory database"),
@@ -57,7 +58,7 @@ impl Db {
 
     /// Lock the store. A panic while holding the lock cannot corrupt SQLite (every write
     /// is transactional), so a poisoned lock is recovered.
-    pub(crate) fn lock(&self) -> MutexGuard<'_, Store> {
+    pub fn lock(&self) -> MutexGuard<'_, Store> {
         self.store.lock().unwrap_or_else(|p| p.into_inner())
     }
 }
@@ -71,7 +72,7 @@ impl From<sentinel_store::StoreError> for CommandError {
     }
 }
 
-pub(crate) fn now_ms() -> i64 {
+pub fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))

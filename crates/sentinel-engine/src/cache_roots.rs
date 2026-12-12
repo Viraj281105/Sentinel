@@ -16,8 +16,8 @@ use ts_rs::TS;
 use winreg::RegKey;
 use winreg::enums::{HKEY_CURRENT_USER, KEY_READ};
 
-use crate::commands::error::{CommandError, ErrorKind};
 use crate::db::{Db, now_ms};
+use crate::error::{CommandError, ErrorKind};
 
 fn kind_name(k: CacheKind) -> &'static str {
     match k {
@@ -94,11 +94,11 @@ fn current_suggestions(lookup: &dyn Fn(&str) -> Option<String>) -> Vec<Suggestio
         .collect()
 }
 
-pub(crate) fn view(db: &Db, policy: &Policy) -> Result<CacheRoots, CommandError> {
+pub fn view(db: &Db, policy: &Policy) -> Result<CacheRoots, CommandError> {
     view_with(db, policy, &lookup)
 }
 
-pub(crate) fn view_with(
+pub fn view_with(
     db: &Db,
     policy: &Policy,
     lookup: &dyn Fn(&str) -> Option<String>,
@@ -145,11 +145,11 @@ pub(crate) fn view_with(
 
 /// Approve exactly one currently suggested folder. Anything that is not on the current list of
 /// suggestions is refused, so a caller cannot approve a path of its own choosing.
-pub(crate) fn approve(db: &Db, policy: &Policy, path: &str) -> Result<(), CommandError> {
+pub fn approve(db: &Db, policy: &Policy, path: &str) -> Result<(), CommandError> {
     approve_with(db, policy, path, &lookup)
 }
 
-pub(crate) fn approve_with(
+pub fn approve_with(
     db: &Db,
     policy: &Policy,
     path: &str,
@@ -180,13 +180,13 @@ pub(crate) fn approve_with(
     Ok(())
 }
 
-pub(crate) fn forget(db: &Db, path: &str) -> Result<(), CommandError> {
+pub fn forget(db: &Db, path: &str) -> Result<(), CommandError> {
     db.lock().forget_cache_root(path)?;
     Ok(())
 }
 
 /// Cleanup types for the approved folders that still validate.
-pub(crate) fn providers(db: &Db) -> Vec<Box<dyn CleanupProvider>> {
+pub fn providers(db: &Db) -> Vec<Box<dyn CleanupProvider>> {
     let rows = match db.lock().approved_cache_roots() {
         Ok(r) => r,
         Err(err) => {

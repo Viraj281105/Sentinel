@@ -27,6 +27,7 @@ sentinel-containers = { path = "../crates/sentinel-containers" }
 sentinel-safety = { path = "../crates/sentinel-safety" }
 sentinel-scanner = { path = "../crates/sentinel-scanner" }
 sentinel-store = { path = "../crates/sentinel-store" }
+sentinel-engine = { path = "../crates/sentinel-engine" }
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-dialog = "2"
 tauri-winrt-notification = "0.7"

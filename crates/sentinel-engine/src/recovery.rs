@@ -17,9 +17,9 @@ use sentinel_safety::Policy;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::commands::error::{CommandError, ErrorKind};
-use crate::commands::quarantine::{CleanupRunResponse, MAX_ITEMS, MAX_PROJECTS, run_with};
 use crate::db::{Db, now_ms};
+use crate::error::{CommandError, ErrorKind};
+use crate::ops::{CleanupRunResponse, MAX_ITEMS, MAX_PROJECTS, run_with};
 
 /// What one source offered, so a person can see what the plan was drawn from.
 #[derive(Debug, Clone, Serialize, TS)]
@@ -50,7 +50,7 @@ pub struct RecoveryPlan {
 }
 
 /// Preview every provider and collect its eligible items.
-pub(crate) fn gather(
+pub fn gather(
     policy: &Policy,
     providers: &[Box<dyn CleanupProvider>],
     now_ms: i64,
@@ -97,7 +97,7 @@ pub(crate) fn gather(
 
 /// Inactive projects' rebuildable folders, from the saved project searches. The provider
 /// re-inspects each project and excludes active ones and anything Git tracks.
-pub(crate) fn project_paths(searches: &[sentinel_devenv::Detection]) -> Vec<PathBuf> {
+pub fn project_paths(searches: &[sentinel_devenv::Detection]) -> Vec<PathBuf> {
     let mut seen = std::collections::HashSet::new();
     let mut out = Vec::new();
     for d in searches {
@@ -111,7 +111,7 @@ pub(crate) fn project_paths(searches: &[sentinel_devenv::Detection]) -> Vec<Path
     out
 }
 
-pub(crate) fn build(
+pub fn build(
     policy: &Policy,
     providers: &[Box<dyn CleanupProvider>],
     project_paths: &[PathBuf],
@@ -162,7 +162,7 @@ pub(crate) fn build(
 /// One approved item of a plan: where it came from and which item it is.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct ApprovedItem {
+pub struct ApprovedItem {
     pub source: String,
     pub path: String,
 }
@@ -201,7 +201,7 @@ const CARGO_SOURCE: &str = "cargo-incremental";
 // One plan run needs the quarantine, policy, store, person, both provider lists, the approval
 // and whether to delete; bundling them would only move the list elsewhere.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn execute(
+pub fn execute(
     q: &QuarantineSet,
     policy: &Policy,
     db: &Db,
@@ -286,7 +286,7 @@ pub(crate) fn execute(
             error: None,
         };
         if delete {
-            match crate::commands::delete::run_delete(policy, db, user, provider, &paths) {
+            match crate::ops::run_delete(policy, db, user, provider, &paths) {
                 Ok((_, r)) => part.deleted = Some(r),
                 Err(e) => part.error = Some(e.message),
             }

@@ -7,8 +7,8 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::commands::error::CommandError;
 use crate::db::Db;
+use crate::error::CommandError;
 
 const KEY_LOW_SPACE_ALERTS: &str = "notify.lowSpace";
 const KEY_RUN_IN_BACKGROUND: &str = "background.run";
@@ -70,7 +70,7 @@ impl Preferences {
 }
 
 /// The stored preferences. `start_with_windows` is always false here; see the module note.
-pub(crate) fn load(db: &Db) -> Result<Preferences, CommandError> {
+pub fn load(db: &Db) -> Result<Preferences, CommandError> {
     // Read before taking the lock: `Db` is not re-entrant.
     let scan_schedule = crate::schedule::load(db);
     let store = db.lock();
@@ -99,11 +99,11 @@ fn parse_idle(v: Option<String>) -> u32 {
 }
 
 /// The idle period the person chose, or the default if none is saved or it is unreadable.
-pub(crate) fn idle_days(db: &Db) -> u32 {
+pub fn idle_days(db: &Db) -> u32 {
     parse_idle(db.lock().setting(KEY_IDLE_DAYS).ok().flatten())
 }
 
-pub(crate) fn save(db: &Db, prefs: Preferences) -> Result<(), CommandError> {
+pub fn save(db: &Db, prefs: Preferences) -> Result<(), CommandError> {
     let text = |b: bool| if b { "true" } else { "false" };
     // The schedule has its own lock, so it goes first; a failure then changes nothing else.
     crate::schedule::save(db, prefs.scan_schedule)?;

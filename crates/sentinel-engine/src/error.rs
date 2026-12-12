@@ -29,7 +29,7 @@ pub enum ErrorKind {
 }
 
 impl CommandError {
-    pub(crate) fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
+    pub fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
         let err = Self {
             kind,
             message: message.into(),
@@ -43,7 +43,7 @@ impl CommandError {
         err
     }
 
-    pub(crate) fn internal(context: &str, err: impl std::fmt::Display) -> Self {
+    pub fn internal(context: &str, err: impl std::fmt::Display) -> Self {
         Self::new(
             ErrorKind::Internal,
             format!("Sentinel hit an internal error while {context}: {err}"),

@@ -4,24 +4,20 @@
 //! application state and exposes typed IPC commands. Business logic lives in the
 //! `sentinel-*` crates.
 
+pub(crate) use sentinel_engine::{
+    audit, cache_roots, db, lowspace, plugins, prefs, recovery, schedule,
+};
+
 mod anomaly;
-mod audit;
 mod background;
-mod cache_roots;
 mod commands;
-mod db;
 mod history;
 mod insight;
 mod logging;
-mod lowspace;
 mod palette;
-mod plugins;
-mod prefs;
 mod query;
-mod recovery;
 mod recycle;
 mod scans;
-mod schedule;
 mod single_instance;
 mod startup;
 

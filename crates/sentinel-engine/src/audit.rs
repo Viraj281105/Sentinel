@@ -13,7 +13,7 @@ use crate::db::Db;
 
 /// The Windows account running Sentinel, from `GetUserNameW` (not `%USERNAME%`, which
 /// any process can change).
-pub(crate) fn current_user() -> String {
+pub fn current_user() -> String {
     let mut buf = [0u16; 257];
     let mut len = buf.len() as u32;
     // SAFETY: `buf` is valid for `len` UTF-16 units; the API writes at most that many.
@@ -29,17 +29,12 @@ pub(crate) fn current_user() -> String {
     }
 }
 
-pub(crate) fn new_operation_id() -> String {
+pub fn new_operation_id() -> String {
     format!("op-{}", uuid::Uuid::new_v4())
 }
 
 /// Build the audit record for a dry-run preview.
-pub(crate) fn preview_record(
-    p: &Preview,
-    operation_id: &str,
-    user: &str,
-    at_ms: i64,
-) -> NewAuditRecord {
+pub fn preview_record(p: &Preview, operation_id: &str, user: &str, at_ms: i64) -> NewAuditRecord {
     let kept = p.items.len() as u64 - p.eligible_items;
     let errors = p
         .roots
@@ -77,7 +72,7 @@ pub(crate) fn preview_record(
     }
 }
 
-pub(crate) fn record(db: &Db, rec: &NewAuditRecord) -> Result<i64, StoreError> {
+pub fn record(db: &Db, rec: &NewAuditRecord) -> Result<i64, StoreError> {
     db.lock().append_audit(rec)
 }
 

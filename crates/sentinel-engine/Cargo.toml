@@ -1,0 +1,38 @@
+[package]
+name = "sentinel-engine"
+description = "Cleanup execution, settings and activity log shared by the Sentinel window and the sentinel command"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sentinel-plugins = { path = "../sentinel-plugins" }
+sentinel-quarantine = { path = "../sentinel-quarantine" }
+sentinel-delete = { path = "../sentinel-delete" }
+sentinel-devenv = { path = "../sentinel-devenv" }
+sentinel-cleanup = { path = "../sentinel-cleanup" }
+sentinel-safety = { path = "../sentinel-safety" }
+sentinel-scanner = { path = "../sentinel-scanner" }
+sentinel-store = { path = "../sentinel-store" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tracing = "0.1"
+ts-rs = "11"
+uuid = { version = "1", features = ["v4"] }
+winreg = "0.55"
+
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62"
+features = [
+  "Win32_Foundation",
+  "Win32_System_WindowsProgramming",
+]
+
+[dev-dependencies]
+tempfile = "3"

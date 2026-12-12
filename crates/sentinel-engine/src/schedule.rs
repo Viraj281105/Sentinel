@@ -17,7 +17,7 @@ const HOUR_MS: i64 = 3_600_000;
 const DAY_MS: i64 = 24 * HOUR_MS;
 /// After a person cancels an analysis, a scheduled one waits this long.
 const CANCEL_BACKOFF_MS: i64 = DAY_MS;
-pub(crate) const CHECK_EVERY: std::time::Duration = std::time::Duration::from_secs(15 * 60);
+pub const CHECK_EVERY: std::time::Duration = std::time::Duration::from_secs(15 * 60);
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -57,7 +57,7 @@ impl ScanSchedule {
 
 /// Whether a scheduled analysis should start now. `last_run_ms` is the later of the last saved
 /// analysis and the last scheduled attempt, so a failing run is not retried every 15 minutes.
-pub(crate) fn due(
+pub fn due(
     schedule: ScanSchedule,
     last_run_ms: Option<i64>,
     now_ms: i64,
@@ -80,14 +80,11 @@ pub(crate) fn due(
     }
 }
 
-pub(crate) fn load(db: &Db) -> ScanSchedule {
+pub fn load(db: &Db) -> ScanSchedule {
     ScanSchedule::parse(db.lock().setting(KEY_SCHEDULE).ok().flatten().as_deref())
 }
 
-pub(crate) fn save(
-    db: &Db,
-    schedule: ScanSchedule,
-) -> Result<(), crate::commands::error::CommandError> {
+pub fn save(db: &Db, schedule: ScanSchedule) -> Result<(), crate::error::CommandError> {
     db.lock().set_setting(KEY_SCHEDULE, schedule.key())?;
     Ok(())
 }
@@ -97,14 +94,14 @@ fn read_ms(db: &Db, key: &str) -> Option<i64> {
 }
 
 /// Remember that a person cancelled an analysis, so a scheduled one does not start right after.
-pub(crate) fn note_cancel(db: &Db) {
+pub fn note_cancel(db: &Db) {
     let _ = db
         .lock()
         .set_setting(KEY_LAST_CANCEL, &now_ms().to_string());
 }
 
 /// One check of the timer. Returns whether a scheduled analysis was started.
-pub(crate) fn tick(db: &Db, now: i64, scan_running: bool, start: &mut dyn FnMut() -> bool) -> bool {
+pub fn tick(db: &Db, now: i64, scan_running: bool, start: &mut dyn FnMut() -> bool) -> bool {
     let schedule = load(db);
     let last_saved = db
         .lock()

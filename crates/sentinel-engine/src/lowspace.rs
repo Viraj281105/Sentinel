@@ -10,7 +10,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use sentinel_scanner::drives::{Drive, DriveKind, DriveStatus, LOW_SPACE_PERCENT};
 
 /// The default warning threshold, as a percentage of the drive that is still free.
-pub(crate) const DEFAULT_FREE_PERCENT: u8 = LOW_SPACE_PERCENT as u8;
+pub const DEFAULT_FREE_PERCENT: u8 = LOW_SPACE_PERCENT as u8;
 /// How far above the threshold a drive must climb to count as recovered.
 const RECOVERY_MARGIN: u64 = 3;
 /// A growth alert needs at least this much time between its first and last sample.
@@ -24,7 +24,7 @@ const RESET_HOURS: f64 = 96.0;
 
 /// What the person chose for alerts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Rules {
+pub struct Rules {
     /// Warn when this percentage of the drive or less is free (1 to 50).
     pub free_percent: u8,
     /// Also warn when a drive is using at least this many GB a day and would be full within
@@ -42,7 +42,7 @@ impl Default for Rules {
 }
 
 impl Rules {
-    pub(crate) fn clamped(free_percent: u8, growth_gb_per_day: Option<u32>) -> Self {
+    pub fn clamped(free_percent: u8, growth_gb_per_day: Option<u32>) -> Self {
         Self {
             free_percent: free_percent.clamp(1, 50),
             growth_gb_per_day: growth_gb_per_day.map(|g| g.clamp(1, 10_000)),
@@ -51,13 +51,13 @@ impl Rules {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum AlertKind {
+pub enum AlertKind {
     LowFree,
     FastGrowth,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Warning {
+pub struct Warning {
     pub root: String,
     pub free_bytes: u64,
     pub total_bytes: u64,
@@ -67,7 +67,7 @@ pub(crate) struct Warning {
 }
 
 #[derive(Default)]
-pub(crate) struct LowSpaceTracker {
+pub struct LowSpaceTracker {
     warned: HashSet<String>,
     growth_warned: HashSet<String>,
     samples: HashMap<String, VecDeque<(i64, u64)>>,
@@ -87,7 +87,7 @@ fn drain_rate(samples: &VecDeque<(i64, u64)>) -> Option<f64> {
 impl LowSpaceTracker {
     /// The drives that have just become low, with the default rules.
     #[cfg(test)]
-    pub(crate) fn update(&mut self, drives: &[Drive]) -> Vec<Warning> {
+    pub fn update(&mut self, drives: &[Drive]) -> Vec<Warning> {
         self.update_with(drives, 0, &Rules::default())
     }
 
@@ -95,12 +95,7 @@ impl LowSpaceTracker {
     /// considered: removable, network and optical media come and go, and a full USB stick is not
     /// a problem with the computer. Each drive warns once per spell and again only after it has
     /// clearly recovered.
-    pub(crate) fn update_with(
-        &mut self,
-        drives: &[Drive],
-        now_ms: i64,
-        rules: &Rules,
-    ) -> Vec<Warning> {
+    pub fn update_with(&mut self, drives: &[Drive], now_ms: i64, rules: &Rules) -> Vec<Warning> {
         let recovered_at = u64::from(rules.free_percent) + RECOVERY_MARGIN;
         let mut out = Vec::new();
         for d in drives {
@@ -164,7 +159,7 @@ impl LowSpaceTracker {
 ///
 /// While alerts are off the tracker is left alone, so turning them on while a drive is
 /// already low warns once, as a person would expect.
-pub(crate) fn check(
+pub fn check(
     enabled: bool,
     drives: &[Drive],
     now_ms: i64,
@@ -182,7 +177,7 @@ pub(crate) fn check(
 }
 
 /// The notification text for a warning. Names no folder or file: only the drive and its space.
-pub(crate) fn message(w: &Warning) -> (String, String) {
+pub fn message(w: &Warning) -> (String, String) {
     let gb = |b: u64| format!("{:.1} GB", b as f64 / (1024.0 * 1024.0 * 1024.0));
     let drive = w.root.trim_end_matches('\\');
     match w.kind {

@@ -4,77 +4,14 @@
 //! when the person typed the confirmation word for this run. Everything else goes through
 //! quarantine. The executor re-checks every item and writes the audit record first.
 
-use sentinel_cleanup::CleanupProvider;
-use sentinel_delete::{DeleteError, DeleteReport, delete_now};
-use sentinel_quarantine::Context;
-use sentinel_safety::Policy;
-use serde::Serialize;
 use tauri::State;
-use ts_rs::TS;
 
 use super::error::{CommandError, ErrorKind};
-use super::quarantine::{GainMeter, MAX_ITEMS, project_paths, project_provider};
-use crate::db::{Db, now_ms};
-use crate::{AppState, audit};
-
-/// What the person must type to delete at once.
-pub(crate) const CONFIRMATION_WORD: &str = "DELETE";
-
-impl From<DeleteError> for CommandError {
-    fn from(err: DeleteError) -> Self {
-        let kind = match err {
-            DeleteError::NotRebuildable(_) => ErrorKind::Refused,
-            DeleteError::AuditUnavailable(_) => ErrorKind::System,
-        };
-        CommandError::new(kind, err.to_string())
-    }
-}
-
-#[derive(Debug, Clone, Serialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub struct DeleteRunResponse {
-    pub operation_id: String,
-    pub report: DeleteReport,
-    /// Change in free space on the drives involved, measured before and after.
-    #[ts(type = "number | null")]
-    pub free_gained_bytes: Option<i64>,
-}
-
-pub(crate) fn check_request(approved: &[String], confirmation: &str) -> Result<(), CommandError> {
-    if confirmation != CONFIRMATION_WORD {
-        return Err(CommandError::new(
-            ErrorKind::Refused,
-            format!("Type {CONFIRMATION_WORD} to confirm. Nothing was deleted."),
-        ));
-    }
-    if approved.is_empty() || approved.len() > MAX_ITEMS {
-        return Err(CommandError::new(
-            ErrorKind::InvalidInput,
-            "Choose between 1 and 10,000 items to delete.",
-        ));
-    }
-    Ok(())
-}
-
-pub(crate) fn run_delete(
-    policy: &Policy,
-    db: &Db,
-    user: &str,
-    provider: &dyn CleanupProvider,
-    approved: &[String],
-) -> Result<(String, DeleteReport), CommandError> {
-    let paths: Vec<std::path::PathBuf> = approved.iter().map(std::path::PathBuf::from).collect();
-    let operation_id = audit::new_operation_id();
-    let ctx = Context {
-        operation_id: &operation_id,
-        user,
-        now_ms: now_ms(),
-    };
-    let mut sink = |r| audit::record(db, &r).map_err(|e| e.to_string());
-    let report = delete_now(policy, provider, &paths, &ctx, &mut sink)?;
-    Ok((operation_id, report))
-}
+use crate::AppState;
+use crate::db::now_ms;
+pub(crate) use sentinel_engine::ops::{
+    DeleteRunResponse, GainMeter, check_request, project_paths, project_provider, run_delete,
+};
 
 /// Delete approved items of one rebuildable cleanup type now.
 #[tauri::command]
@@ -139,29 +76,6 @@ pub(crate) async fn project_delete_run(
         report,
         free_gained_bytes: meter.finish(),
     })
-}
-
-#[cfg(test)]
-mod tests {
-    #![allow(clippy::unwrap_used)]
-    use super::*;
-
-    #[test]
-    fn wrong_confirmation_is_refused_before_anything_happens() {
-        let e = check_request(&["C:\\x".into()], "delete").unwrap_err();
-        assert_eq!(e.kind, ErrorKind::Refused);
-        let e = check_request(&["C:\\x".into()], "").unwrap_err();
-        assert_eq!(e.kind, ErrorKind::Refused);
-    }
-
-    #[test]
-    fn right_word_and_a_sensible_count_pass() {
-        assert!(check_request(&["C:\\x".into()], "DELETE").is_ok());
-        assert_eq!(
-            check_request(&[], "DELETE").unwrap_err().kind,
-            ErrorKind::InvalidInput
-        );
-    }
 }
 
 /// Windows Recycle Bin contents for one local drive (read-only).

@@ -9,7 +9,7 @@ pub(crate) mod activity;
 pub(crate) mod cleanup;
 pub(crate) mod containers;
 pub(crate) mod delete;
-pub(crate) mod error;
+pub(crate) use sentinel_engine::error;
 pub(crate) mod history;
 pub(crate) mod plugins;
 pub(crate) mod prefs;
