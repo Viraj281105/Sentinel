@@ -7,10 +7,14 @@ import { PreviewResult } from "./PreviewResult";
 import { Button, ErrorNote, Note, Panel } from "./ui";
 
 interface Props {
-  /** Paths of the projects that looked inactive in the saved search results. */
+  /** Paths of the projects the cleanup applies to, from the saved search results. */
   projects: string[];
-  /** Their rebuildable space according to the saved results. */
-  bytes: number;
+  /** Their rebuildable space according to the saved results, when known. */
+  bytes?: number;
+  /** Which project-based cleanup type; inactive-project folders by default. */
+  provider?: "project-artifacts" | "cargo-incremental";
+  /** The idle period in days, from Settings. */
+  idleDays?: number;
 }
 
 type State =
@@ -20,7 +24,8 @@ type State =
   | { s: "error"; asked: string; message: string };
 
 /** Preview and clean up the rebuildable folders of inactive projects. */
-export function ProjectCleanup({ projects, bytes }: Props) {
+export function ProjectCleanup({ projects, bytes, provider = "project-artifacts", idleDays = 90 }: Props) {
+  const cargo = provider === "cargo-incremental";
   // Which projects are meant, whatever order the page happens to list them in.
   const asked = [...projects].sort().join("\n");
   const [state, setState] = useState<State>({ s: "idle" });
@@ -33,7 +38,7 @@ export function ProjectCleanup({ projects, bytes }: Props) {
     const request = ++latest.current;
     setState({ s: "loading", asked });
     try {
-      const response = await ipc.projectCleanupPreview(projects);
+      const response = await ipc.projectCleanupPreview(projects, provider);
       if (request === latest.current) setState({ s: "done", asked, projects, response });
     } catch (err) {
       if (request === latest.current) setState({ s: "error", asked, message: describeError(err) });
@@ -41,14 +46,22 @@ export function ProjectCleanup({ projects, bytes }: Props) {
   };
 
   return (
-    <Panel title="Clean up inactive projects" icon={Archive}>
+    <Panel title={cargo ? "Idle Rust build caches" : "Clean up inactive projects"} icon={Archive}>
       <div className="flex items-start gap-4">
         <div className="min-w-0 flex-1 space-y-1.5">
-          <p className="text-sm">
-            {projects.length} {projects.length === 1 ? "project has" : "projects have"} not changed for 90 days and
-            hold <span className="text-xl font-semibold tracking-[-0.02em] tabular-nums">{formatBytes(bytes)}</span> in
-            rebuildable folders (node_modules, virtual environments, build output).
-          </p>
+          {cargo ? (
+            <p className="text-sm">
+              Cargo keeps an incremental cache for every crate and never prunes it. Sentinel can clear the ones nothing has
+              written to for {idleDays} days in your {projects.length} Rust {projects.length === 1 ? "project" : "projects"},
+              even while the project is in use. The next build recompiles what they held.
+            </p>
+          ) : (
+            <p className="text-sm">
+              {projects.length} {projects.length === 1 ? "project has" : "projects have"} not changed for {idleDays} days and
+              hold <span className="text-xl font-semibold tracking-[-0.02em] tabular-nums">{formatBytes(bytes ?? 0)}</span> in
+              rebuildable folders (node_modules, virtual environments, build output).
+            </p>
+          )}
           <Note>
             A preview checks each project again first. Folders Git tracks, projects changed recently and anything
             uncertain are left alone. Moved folders stay restorable for 14 days; the project needs a reinstall or rebuild
@@ -74,9 +87,9 @@ export function ProjectCleanup({ projects, bytes }: Props) {
         <PreviewResult
           key={state.response.operationId}
           response={state.response}
-          providerName="Rebuildable folders in inactive projects"
-          onRun={(paths) => ipc.projectCleanupRun(state.projects, paths)}
-          onDelete={(paths, word) => ipc.projectDeleteRun(state.projects, paths, word)}
+          providerName={cargo ? "Idle Rust incremental caches" : "Rebuildable folders in inactive projects"}
+          onRun={(paths) => ipc.projectCleanupRun(state.projects, paths, provider)}
+          onDelete={(paths, word) => ipc.projectDeleteRun(state.projects, paths, word, provider)}
           onMoved={() => undefined}
         />
       )}

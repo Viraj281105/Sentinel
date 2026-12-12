@@ -184,6 +184,7 @@ pub(crate) async fn project_cleanup_run(
     state: State<'_, AppState>,
     projects: Vec<String>,
     approved: Vec<String>,
+    provider: Option<String>,
 ) -> Result<CleanupRunResponse, CommandError> {
     let q = quarantine(&state)?;
     let paths = project_paths(&projects)?;
@@ -196,9 +197,13 @@ pub(crate) async fn project_cleanup_run(
     let (policy, db, user) = (state.policy.clone(), state.db.clone(), state.user.clone());
     let meter = GainMeter::start(&approved);
     let mut res = tauri::async_runtime::spawn_blocking(move || {
-        let provider =
-            ProjectArtifacts::for_projects_idle(&paths, now_ms(), crate::prefs::idle_days(&db));
-        run_with(&q, &policy, &db, &user, &provider, &approved)
+        let provider = project_provider(
+            provider.as_deref(),
+            &paths,
+            now_ms(),
+            crate::prefs::idle_days(&db),
+        )?;
+        run_with(&q, &policy, &db, &user, provider.as_ref(), &approved)
     })
     .await
     .map_err(|e| CommandError::internal("moving project folders to quarantine", e))??;
@@ -335,5 +340,26 @@ mod tests {
         assert_eq!(recs[1].outcome, sentinel_store::Outcome::Started);
         assert_eq!(recs[0].outcome, sentinel_store::Outcome::NoChanges);
         assert_eq!(recs[0].user, "tester");
+    }
+}
+
+/// Build one of the project-based cleanup types for `paths`, re-inspecting them now.
+pub(crate) fn project_provider(
+    id: Option<&str>,
+    paths: &[std::path::PathBuf],
+    now_ms: i64,
+    idle_days: u32,
+) -> Result<Box<dyn CleanupProvider>, CommandError> {
+    match id.unwrap_or("project-artifacts") {
+        "project-artifacts" => Ok(Box::new(ProjectArtifacts::for_projects_idle(
+            paths, now_ms, idle_days,
+        ))),
+        "cargo-incremental" => Ok(Box::new(
+            sentinel_cleanup::providers::CargoIncremental::for_projects(paths, idle_days),
+        )),
+        other => Err(CommandError::new(
+            ErrorKind::NotFound,
+            format!("There is no project cleanup type called {other}."),
+        )),
     }
 }

@@ -185,6 +185,7 @@ describe("inactive project cleanup", () => {
         case "project_cleanup_run":
           return {
             operationId: "op-r",
+            freeGainedBytes: 0,
             manifest: {
               version: 1,
               operationId: "op-r",
@@ -201,7 +202,7 @@ describe("inactive project cleanup", () => {
     });
     render(<Projects />);
     await userEvent.click(await screen.findByRole("button", { name: "Preview cleanup" }));
-    expect(calls).toContainEqual({ cmd: "project_cleanup_preview", args: { projects: ["D:\\Projects\\old-api"] } });
+    expect(calls).toContainEqual({ cmd: "project_cleanup_preview", args: { projects: ["D:\\Projects\\old-api"], provider: "project-artifacts" } });
     await userEvent.click(await screen.findByRole("tab", { name: /Kept \(1\)/ }));
     expect(screen.getByText("Protected: Git tracks files in this folder")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /Move 1 item to quarantine/ }));
@@ -209,7 +210,7 @@ describe("inactive project cleanup", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Moved 1 item (700 MB) to quarantine.");
     expect(calls).toContainEqual({
       cmd: "project_cleanup_run",
-      args: { projects: ["D:\\Projects\\old-api"], approved: [venv] },
+      args: { projects: ["D:\\Projects\\old-api"], approved: [venv], provider: "project-artifacts" },
     });
   });
 });

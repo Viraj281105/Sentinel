@@ -126,7 +126,13 @@ pub(crate) fn build(
     let (mut candidates, mut considered) = gather(policy, providers, now_ms);
     if !project_paths.is_empty() {
         let provider = ProjectArtifacts::for_projects_idle(project_paths, now_ms, idle_days);
-        let boxed: Vec<Box<dyn CleanupProvider>> = vec![Box::new(provider)];
+        let boxed: Vec<Box<dyn CleanupProvider>> = vec![
+            Box::new(provider),
+            Box::new(sentinel_cleanup::providers::CargoIncremental::for_projects(
+                project_paths,
+                idle_days,
+            )),
+        ];
         let (c, mut cons) = gather(policy, &boxed, now_ms);
         candidates.extend(c);
         considered.append(&mut cons);
@@ -187,6 +193,7 @@ pub struct PlanRunResponse {
 }
 
 const PROJECTS_SOURCE: &str = "project-artifacts";
+const CARGO_SOURCE: &str = "cargo-incremental";
 
 /// Move the approved items of a plan into quarantine, one operation per source, through the
 /// same executor the Cleanup page uses. The executor re-assesses every item immediately
@@ -222,6 +229,12 @@ pub(crate) fn execute(
                 crate::prefs::idle_days(db),
             )
         });
+    let cargo_provider = (order.contains(&CARGO_SOURCE) && !project_paths.is_empty()).then(|| {
+        sentinel_cleanup::providers::CargoIncremental::for_projects(
+            project_paths,
+            crate::prefs::idle_days(db),
+        )
+    });
     let mut parts = Vec::new();
     for source in order {
         let paths: Vec<String> = approved
@@ -231,6 +244,8 @@ pub(crate) fn execute(
             .collect();
         let provider: Option<&dyn CleanupProvider> = if source == PROJECTS_SOURCE {
             project_provider.as_ref().map(|p| p as &dyn CleanupProvider)
+        } else if source == CARGO_SOURCE {
+            cargo_provider.as_ref().map(|p| p as &dyn CleanupProvider)
         } else {
             providers
                 .iter()
@@ -245,11 +260,13 @@ pub(crate) fn execute(
             error: Some(why.to_owned()),
         };
         let Some(provider) = provider else {
-            parts.push(refuse(if source == PROJECTS_SOURCE {
-                "The projects this plan used were not provided, so nothing was moved."
-            } else {
-                "Sentinel has no cleanup type with this name, so nothing was moved."
-            }));
+            parts.push(refuse(
+                if source == PROJECTS_SOURCE || source == CARGO_SOURCE {
+                    "The projects this plan used were not provided, so nothing was moved."
+                } else {
+                    "Sentinel has no cleanup type with this name, so nothing was moved."
+                },
+            ));
             continue;
         };
         let info = provider.info();

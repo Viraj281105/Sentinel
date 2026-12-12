@@ -80,15 +80,16 @@ export const ipc = {
   softwareInventory: () => invoke<SoftwareInventory>("software_inventory"),
   dependencyGraph: () => invoke<DependencyGraph>("dependency_graph"),
   runtimeInventory: () => invoke<RuntimeInventory>("runtime_inventory"),
-  projectCleanupPreview: (projects: string[]) => invoke<PreviewResponse>("project_cleanup_preview", { projects }),
-  projectCleanupRun: (projects: string[], approved: string[]) =>
-    invoke<CleanupRunResponse>("project_cleanup_run", { projects, approved }),
+  projectCleanupPreview: (projects: string[], provider: string | null = null) =>
+    invoke<PreviewResponse>("project_cleanup_preview", { projects, provider }),
+  projectCleanupRun: (projects: string[], approved: string[], provider: string | null = null) =>
+    invoke<CleanupRunResponse>("project_cleanup_run", { projects, approved, provider }),
   cleanupRun: (provider: string, approved: string[]) =>
     invoke<CleanupRunResponse>("cleanup_run", { provider, approved }),
   cleanupDeleteRun: (provider: string, approved: string[], confirmation: string) =>
     invoke<DeleteRunResponse>("cleanup_delete_run", { provider, approved, confirmation }),
-  projectDeleteRun: (projects: string[], approved: string[], confirmation: string) =>
-    invoke<DeleteRunResponse>("project_delete_run", { projects, approved, confirmation }),
+  projectDeleteRun: (projects: string[], approved: string[], confirmation: string, provider: string | null = null) =>
+    invoke<DeleteRunResponse>("project_delete_run", { projects, approved, confirmation, provider }),
   quarantineContents: () => invoke<QuarantineContents>("quarantine_contents"),
   quarantineRestore: (operationId: string, index: number) =>
     invoke<ManifestEntry>("quarantine_restore", { operationId, index }),

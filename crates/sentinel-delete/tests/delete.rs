@@ -253,3 +253,39 @@ fn outcome_record_failure_is_survivable_and_item_is_gone() {
     assert_eq!(r.deleted.len(), 1);
     assert!(!f.cache.join("old.bin").exists());
 }
+
+#[test]
+fn idle_incremental_cache_is_deleted_and_a_fresh_one_is_kept() {
+    use sentinel_cleanup::providers::CargoIncremental;
+    let dir = tempfile::tempdir().unwrap();
+    let base = sentinel_safety::CanonicalPath::resolve(dir.path())
+        .unwrap()
+        .as_path()
+        .to_path_buf();
+    let proj = base.join("proj");
+    fs::create_dir_all(&proj).unwrap();
+    fs::write(proj.join("Cargo.toml"), "[package]\nname=\"x\"\n").unwrap();
+    let inc = proj.join("target").join("debug").join("incremental");
+    put(&inc.join("old-crate").join("s-1").join("data"), b"old", 40);
+    age(&inc.join("old-crate").join("s-1"), 40);
+    age(&inc.join("old-crate"), 40);
+    put(&inc.join("new-crate").join("data"), b"new", 0);
+    let provider = CargoIncremental::for_projects(&[proj.clone()], 30);
+    let policy = Policy::new(ProtectedSet::new());
+    let mut log = Log::new();
+    let r = delete_now(
+        &policy,
+        &provider,
+        &[inc.join("old-crate"), inc.join("new-crate")],
+        &ctx("op"),
+        &mut sink(&mut log),
+    )
+    .unwrap();
+    assert_eq!(r.deleted.len(), 1, "{r:?}");
+    assert!(!inc.join("old-crate").exists());
+    assert!(
+        inc.join("new-crate").join("data").exists(),
+        "recent cache must stay"
+    );
+    assert!(proj.join("Cargo.toml").exists());
+}

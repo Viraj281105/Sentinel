@@ -5,7 +5,6 @@
 //! quarantine. The executor re-checks every item and writes the audit record first.
 
 use sentinel_cleanup::CleanupProvider;
-use sentinel_cleanup::providers::ProjectArtifacts;
 use sentinel_delete::{DeleteError, DeleteReport, delete_now};
 use sentinel_quarantine::Context;
 use sentinel_safety::Policy;
@@ -14,7 +13,7 @@ use tauri::State;
 use ts_rs::TS;
 
 use super::error::{CommandError, ErrorKind};
-use super::quarantine::{GainMeter, MAX_ITEMS, project_paths};
+use super::quarantine::{GainMeter, MAX_ITEMS, project_paths, project_provider};
 use crate::db::{Db, now_ms};
 use crate::{AppState, audit};
 
@@ -118,15 +117,20 @@ pub(crate) async fn project_delete_run(
     projects: Vec<String>,
     approved: Vec<String>,
     confirmation: String,
+    provider: Option<String>,
 ) -> Result<DeleteRunResponse, CommandError> {
     check_request(&approved, &confirmation)?;
     let paths = project_paths(&projects)?;
     let (policy, db, user) = (state.policy.clone(), state.db.clone(), state.user.clone());
     let meter = GainMeter::start(&approved);
     let (operation_id, report) = tauri::async_runtime::spawn_blocking(move || {
-        let provider =
-            ProjectArtifacts::for_projects_idle(&paths, now_ms(), crate::prefs::idle_days(&db));
-        run_delete(&policy, &db, &user, &provider, &approved)
+        let provider = project_provider(
+            provider.as_deref(),
+            &paths,
+            now_ms(),
+            crate::prefs::idle_days(&db),
+        )?;
+        run_delete(&policy, &db, &user, provider.as_ref(), &approved)
     })
     .await
     .map_err(|e| CommandError::internal("deleting project folders", e))??;

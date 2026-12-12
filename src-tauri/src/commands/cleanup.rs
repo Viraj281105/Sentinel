@@ -2,7 +2,6 @@
 
 use std::sync::atomic::AtomicBool;
 
-use sentinel_cleanup::providers::ProjectArtifacts;
 use sentinel_cleanup::{CleanupProvider, Preview, PreviewLimits, ProviderInfo, preview};
 use sentinel_safety::Policy;
 use serde::Serialize;
@@ -82,14 +81,19 @@ fn recorded(preview: Preview, db: &Db, user: &str) -> PreviewResponse {
 pub(crate) async fn project_cleanup_preview(
     state: State<'_, AppState>,
     projects: Vec<String>,
+    provider: Option<String>,
 ) -> Result<PreviewResponse, CommandError> {
     let paths = super::quarantine::project_paths(&projects)?;
     let (policy, db, user) = (state.policy.clone(), state.db.clone(), state.user.clone());
     tauri::async_runtime::spawn_blocking(move || {
-        let provider =
-            ProjectArtifacts::for_projects_idle(&paths, now_ms(), crate::prefs::idle_days(&db));
+        let provider = super::quarantine::project_provider(
+            provider.as_deref(),
+            &paths,
+            now_ms(),
+            crate::prefs::idle_days(&db),
+        )?;
         let preview = preview(
-            &provider,
+            provider.as_ref(),
             &policy,
             now_ms(),
             PreviewLimits::default(),
