@@ -14,6 +14,7 @@ mod history;
 mod insight;
 mod logging;
 mod lowspace;
+mod palette;
 mod plugins;
 mod prefs;
 mod query;
@@ -221,6 +222,16 @@ pub fn run() {
                     .store(false, std::sync::atomic::Ordering::SeqCst);
                 tray_ok = false;
             }
+            // Paint the window in the saved theme before anything shows it.
+            if let Some(w) = app.get_webview_window("main") {
+                let p = palette::startup_palette(
+                    palette::saved(&app.state::<AppState>().db).as_deref(),
+                    palette::windows_prefers_light(),
+                );
+                let (r, g, b) = p.background;
+                let _ = w.set_background_color(Some(tauri::window::Color(r, g, b, 255)));
+                let _ = w.set_theme(Some(if p.dark { tauri::Theme::Dark } else { tauri::Theme::Light }));
+            }
             let args: Vec<String> = std::env::args().collect();
             if !(tray_ok && background::wants_hidden_start(&args, run_in_background)) {
                 background::show_main_window(app.handle());
@@ -256,6 +267,7 @@ pub fn run() {
             commands::history::anomaly_report,
             commands::history::growth_causes,
             commands::projects::stale_git_worktrees,
+            commands::prefs::set_theme_hint,
             commands::containers::reclaim_guide,
             commands::containers::docker_history,
             commands::containers::reclaim_remeasure,

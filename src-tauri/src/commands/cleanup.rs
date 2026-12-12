@@ -161,7 +161,16 @@ mod tests {
                 "npm-cache",
                 "yarn-cache",
                 "pip-cache",
-                "pnpm-store"
+                "pnpm-store",
+                "cargo-registry",
+                "cargo-git",
+                "go-build",
+                "go-mod",
+                "uv-cache",
+                "nuget-http",
+                "playwright-browsers",
+                "crash-dumps",
+                "vscode-logs"
             ]
         );
     }

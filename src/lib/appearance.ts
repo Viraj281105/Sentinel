@@ -3,6 +3,7 @@
 //
 // `public/theme-boot.js` applies the same rules before the first paint, so there is no flash
 // of the wrong theme. A test (appearance.test.ts) keeps the two the same.
+import { invoke } from "@tauri-apps/api/core";
 import { useSyncExternalStore } from "react";
 
 export type Theme = "glass" | "light" | "system";
@@ -131,6 +132,7 @@ function publish(next: AppearanceState) {
 
 /** Apply the saved appearance and keep following Windows. Returns a function that stops. */
 export function initAppearance(): () => void {
+  rememberTheme(readStored().theme);
   publish({ appearance: readStored(), system: readSystem() });
   const onChange = () => publish({ ...current(), system: readSystem() });
   const queries = Object.values(QUERIES).map(media);
@@ -138,8 +140,16 @@ export function initAppearance(): () => void {
   return () => queries.forEach((q) => q?.removeEventListener("change", onChange));
 }
 
+/** Tell the app which theme was chosen, so the window can paint in it before the page loads. */
+function rememberTheme(theme: Theme): void {
+  const internals = (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
+  if (!internals) return;
+  invoke("set_theme_hint", { theme }).catch(() => undefined);
+}
+
 export function setAppearance(change: Partial<Appearance>): void {
   const appearance = { ...current().appearance, ...change };
+  rememberTheme(appearance.theme);
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(appearance));
   } catch {
