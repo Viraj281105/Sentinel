@@ -30,7 +30,7 @@ sentinel-store = { path = "../crates/sentinel-store" }
 sentinel-engine = { path = "../crates/sentinel-engine" }
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-dialog = "2"
-tauri-winrt-notification = "0.7"
+tauri-winrt-notification = "0.8"
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
 tracing = "0.1"
