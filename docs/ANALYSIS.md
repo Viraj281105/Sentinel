@@ -45,3 +45,24 @@ warning is that `src/components` holds 45% of the analysed lines. A type-only cy
 
 No refactoring in the release candidate. Changing working, tested code this late adds risk
 for no user-visible gain; the three items above are recorded for after 0.1.0.
+
+## Tool cache rows: measurement status (2026-12-12)
+
+`crates/sentinel-cleanup/src/providers/tool_cache.rs` adds nine rows (Cargo registry and Git, Go
+build and module cache, uv, NuGet HTTP cache, Playwright browsers, crash dumps, VS Code logs).
+Each is table-driven and each ships `can_clean: false`, shown for its size with the tool's own
+command, until the row has both a fixture test and a real-machine measurement with a check that
+the tool makes the cache again.
+
+Read-only run of `cargo run -p sentinel-cleanup --example preview` on the development machine:
+
+| Row | Found on this machine | Result |
+|---|---|---|
+| Cargo registry, Cargo Git, Go module, uv, NuGet, Playwright | folder missing | nothing to measure |
+| Go build cache | path resolves into this app's package-virtualised profile and is refused as protected application data | nothing to measure; the refusal is the safe outcome |
+| Crash dumps | 5 files, 19.6 MiB, 4 older than 7 days | listed as skipped (analysis-only) |
+| VS Code logs | 1 folder, 2.0 MiB | listed as skipped (analysis-only) |
+
+So no row could be flipped to cleanable here: the regeneration check (run the tool again and see
+the cache refill) needs a machine that uses the tool. This is deliberate. A row is flipped in a
+later change by setting `can_clean: true` and recording its numbers here.
