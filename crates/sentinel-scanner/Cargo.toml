@@ -16,7 +16,7 @@ sentinel-safety = { path = "../sentinel-safety" }
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
 tracing = "0.1"
-ts-rs = "11"
+ts-rs = "12"
 
 [target.'cfg(windows)'.dependencies.windows]
 version = "0.62"

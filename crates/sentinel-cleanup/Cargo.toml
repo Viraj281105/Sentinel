@@ -18,7 +18,7 @@ sentinel-scanner = { path = "../sentinel-scanner" }
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
 tracing = "0.1"
-ts-rs = "11"
+ts-rs = "12"
 
 [dev-dependencies]
 serde_json = "1"
