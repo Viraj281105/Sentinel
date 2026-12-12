@@ -17,6 +17,10 @@ release's notes from its own section below, so write the section before tagging.
 - **Quarantine on every drive**: items on a second drive are moved to an owner-only folder on that drive instead of being skipped.
 - **Delete from quarantine** and an hourly purge while Sentinel runs. Deleting is paused if the clock reads earlier than before.
 
+- **What grew** on Overview: names the biggest growth since the previous analysis in developer terms (a project's build output, a package cache), how fast it has come back after earlier cleanups, what it costs to get back, and a button to the safe cleanup. Growth it cannot attribute is stated, not guessed.
+- **Alert settings**: choose the free-space level (5 to 25 percent) and an optional "filling quickly" warning for a drive that would be full within three days at its last-24-hours rate.
+- **Scheduled refresh** (off by default): update the saved analysis daily or weekly while Sentinel runs, at background priority, never during another analysis and not for a day after you cancel one.
+
 ### Changed
 - Sizes that include hard links now count shared data once, and zero if another name outside the item keeps it.
 - Wording no longer promises that moving frees space: it frees none until deleted.
