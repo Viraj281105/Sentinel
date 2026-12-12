@@ -29,7 +29,7 @@ release's notes from its own section below, so write the section before tagging.
 - **Per-item cleanup types**: Android emulator images and Hugging Face model caches, with nothing preselected; Ollama models are listed for size.
 - **Recycle Bin**: check and empty a local drive's bin after typing EMPTY; recorded in Activity.
 - **pnpm**: the prune command is shown with a copy button and a measure-again button.
-- **`sentinel` command (read-only)**: version, audit verify, report (with --redact and --json) and preview, with fixed exit codes. It changes nothing; cleaning from the command line is not available yet.
+- **`sentinel` command**: version, audit verify, report (with --redact and --json), preview, and `clean TYPE --yes`, which moves to quarantine through the same engine as the window. Exit codes are fixed. Deleting at once, restore and plan files are not in the command line yet.
 - **Names the program** that has an item open when it cannot be moved or deleted, using the Windows Restart Manager.
 - **Community plugins**: two example plugins (Slack and Discord caches) with a validation test.
 

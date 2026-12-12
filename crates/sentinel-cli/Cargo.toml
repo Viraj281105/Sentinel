@@ -20,6 +20,8 @@ path = "src/lib.rs"
 
 [dependencies]
 sentinel-cleanup = { path = "../sentinel-cleanup" }
+sentinel-engine = { path = "../sentinel-engine" }
+sentinel-quarantine = { path = "../sentinel-quarantine" }
 sentinel-safety = { path = "../sentinel-safety" }
 sentinel-store = { path = "../sentinel-store" }
 serde = { version = "1", features = ["derive"] }

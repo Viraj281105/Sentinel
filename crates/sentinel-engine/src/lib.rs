@@ -5,6 +5,7 @@ pub mod audit;
 pub mod cache_roots;
 pub mod db;
 pub mod error;
+pub mod guard;
 pub mod lowspace;
 pub mod ops;
 pub mod plugins;

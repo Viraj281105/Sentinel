@@ -16,6 +16,13 @@ use ts_rs::TS;
 use crate::audit;
 use crate::db::{Db, now_ms};
 use crate::error::{CommandError, ErrorKind};
+use crate::guard::{Busy, DEFAULT_WAIT, MutationGuard};
+
+impl From<Busy> for CommandError {
+    fn from(b: Busy) -> Self {
+        CommandError::new(ErrorKind::Refused, b.to_string())
+    }
+}
 
 /// Most items one operation may move; far above any real preview.
 pub const MAX_ITEMS: usize = 10_000;
@@ -126,6 +133,7 @@ pub fn run_with(
     provider: &dyn CleanupProvider,
     approved: &[String],
 ) -> Result<CleanupRunResponse, CommandError> {
+    let _one_change_at_a_time = MutationGuard::acquire(DEFAULT_WAIT)?;
     let paths: Vec<std::path::PathBuf> = approved.iter().map(std::path::PathBuf::from).collect();
     // One operation per drive: a move is a rename and cannot cross drives.
     let mut groups: Vec<(Quarantine, Vec<std::path::PathBuf>)> = Vec::new();
@@ -331,6 +339,7 @@ pub fn run_delete(
     provider: &dyn CleanupProvider,
     approved: &[String],
 ) -> Result<(String, DeleteReport), CommandError> {
+    let _one_change_at_a_time = MutationGuard::acquire(DEFAULT_WAIT)?;
     let paths: Vec<std::path::PathBuf> = approved.iter().map(std::path::PathBuf::from).collect();
     let operation_id = audit::new_operation_id();
     let ctx = Context {
@@ -341,6 +350,45 @@ pub fn run_delete(
     let mut sink = |r| audit::record(db, &r).map_err(|e| e.to_string());
     let report = delete_now(policy, provider, &paths, &ctx, &mut sink)?;
     Ok((operation_id, report))
+}
+
+/// The key that seals manifests in drive-root quarantines: made once, kept in the database.
+pub fn seal_key(db: &Db) -> Result<Vec<u8>, String> {
+    const KEY: &str = "quarantine.sealKey";
+    let store = db.lock();
+    if let Some(hex) = store.setting(KEY).map_err(|e| e.to_string())? {
+        let bytes: Option<Vec<u8>> = (0..hex.len() / 2)
+            .map(|i| u8::from_str_radix(hex.get(i * 2..i * 2 + 2)?, 16).ok())
+            .collect();
+        if let Some(b) = bytes.filter(|b| b.len() == 32) {
+            return Ok(b);
+        }
+    }
+    let key = sentinel_quarantine::seal::new_key()?;
+    let hex: String = key.iter().map(|b| format!("{b:02x}")).collect();
+    store.set_setting(KEY, &hex).map_err(|e| e.to_string())?;
+    Ok(key)
+}
+
+/// A dry run of the cleanup type called `id`. Reads folder listings and dates only.
+pub fn run_preview(
+    all: &[Box<dyn CleanupProvider>],
+    policy: &Policy,
+    id: &str,
+) -> Result<sentinel_cleanup::Preview, CommandError> {
+    let p = all.iter().find(|p| p.info().id == id).ok_or_else(|| {
+        CommandError::new(
+            ErrorKind::NotFound,
+            format!("There is no cleanup type called {id}."),
+        )
+    })?;
+    Ok(sentinel_cleanup::preview(
+        p.as_ref(),
+        policy,
+        now_ms(),
+        sentinel_cleanup::PreviewLimits::default(),
+        &std::sync::atomic::AtomicBool::new(false),
+    ))
 }
 
 #[cfg(test)]

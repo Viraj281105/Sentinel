@@ -171,7 +171,7 @@ and `cargo audit`.
 
 ## The `sentinel` command
 
-`crates/sentinel-cli` builds `sentinel.exe`. It is read-only and not part of the installer yet.
+`crates/sentinel-cli` builds `sentinel.exe`. It is not part of the installer yet. Everything is read-only except `clean`.
 
 ```powershell
 cargo run -q -p sentinel-cli -- version
@@ -184,7 +184,4 @@ Exit codes: 0 done, 1 nothing to do, 2 bad command line, 3 a check failed (a bro
 4 partly done, 5 database unavailable, 10 internal error. `--db PATH` points at another
 `sentinel.db`; by default it reads `%LOCALAPPDATA%\dev.sentinel.app\sentinel.db` and never creates one.
 
-Cleaning, quarantine and plan files are not in the command line on purpose. They need the window's
-engine (`src-tauri/src/recovery.rs`, `commands/quarantine.rs`) moved into a crate both can use, so
-that the command line and the window go through one safety path and one audit trail. That move is
-the first task of phase 6 in `docs/superpowers/plans/` and has not been done.
+`clean TYPE --yes` moves what a cleanup type finds into quarantine through `sentinel-engine`, the crate the window also uses (settings, activity log, cleanup types and cleanup execution). Plan files, deleting at once, per-item types, and restore or purge from the command line are not built; use the window for those.

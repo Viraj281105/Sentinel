@@ -43,24 +43,6 @@ pub(crate) struct AppState {
     pub background: std::sync::atomic::AtomicBool,
 }
 
-/// The key that seals manifests in drive-root quarantines: made once, kept in the database.
-fn quarantine_seal_key(db: &db::Db) -> Result<Vec<u8>, String> {
-    const KEY: &str = "quarantine.sealKey";
-    let store = db.lock();
-    if let Some(hex) = store.setting(KEY).map_err(|e| e.to_string())? {
-        let bytes: Option<Vec<u8>> = (0..hex.len() / 2)
-            .map(|i| u8::from_str_radix(hex.get(i * 2..i * 2 + 2)?, 16).ok())
-            .collect();
-        if let Some(b) = bytes.filter(|b| b.len() == 32) {
-            return Ok(b);
-        }
-    }
-    let key = sentinel_quarantine::seal::new_key()?;
-    let hex: String = key.iter().map(|b| format!("{b:02x}")).collect();
-    store.set_setting(KEY, &hex).map_err(|e| e.to_string())?;
-    Ok(key)
-}
-
 /// How often drives are checked for low space while Sentinel is running.
 const LOW_SPACE_CHECK_EVERY: std::time::Duration = std::time::Duration::from_secs(15 * 60);
 
@@ -174,7 +156,7 @@ pub fn run() {
             app.manage(guard);
             let db = db::Db::open(&app.path().app_local_data_dir()?)?;
             let user = audit::current_user();
-            let quarantine = match quarantine_seal_key(&db) {
+            let quarantine = match sentinel_engine::ops::seal_key(&db) {
                 Ok(key) => Some(sentinel_quarantine::set::QuarantineSet::for_current_user(key)),
                 Err(why) => {
                     tracing::error!(%why, "no quarantine key, so no quarantine is offered");

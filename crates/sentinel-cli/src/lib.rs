@@ -5,6 +5,7 @@
 //! window uses to be shared first (docs/superpowers/plans, phase 6, task 1), so that both go
 //! through exactly the same safety checks and audit trail.
 
+pub mod clean;
 mod exit;
 pub mod report;
 
@@ -16,19 +17,21 @@ pub use exit::Exit;
 use report::{AnalysisLine, DriveLine, Report};
 use sentinel_store::Store;
 
-const HELP: &str = "sentinel: read-only checks for the Sentinel disk-space tool
+const HELP: &str = "sentinel: checks and cleanup for the Sentinel disk-space tool
 
 Usage:
   sentinel version
   sentinel audit verify [--db PATH]
   sentinel report [--redact] [--json] [--db PATH]
   sentinel preview [--json]
+  sentinel clean TYPE [--yes] [--db PATH]
 
 Exit codes: 0 done, 1 nothing to do, 2 bad command line, 3 a check failed,
 4 partly done, 5 database unavailable, 10 internal error.
 
-This version never changes anything on disk. Cleaning, quarantine and plan files are
-not available here yet; use the Sentinel window for those.
+Only `clean` changes anything: it moves what a cleanup type finds into quarantine (restorable
+for 14 days) after you add --yes. Deleting at once, items you must tick one by one, restoring
+and plan files are in the Sentinel window.
 ";
 
 fn default_db() -> Option<PathBuf> {
@@ -116,12 +119,45 @@ fn run_exit(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Exit {
             Ok(o) => report_cmd(o, out, err),
             Err(m) => usage(&m, err),
         },
+        "clean" => clean_cmd(rest, err, out),
         "preview" => match parse_opts(rest, &["--json"]) {
             Ok(o) => preview_cmd(o, out, err),
             Err(m) => usage(&m, err),
         },
         other => usage(&format!("unknown command {other}"), err),
     }
+}
+
+fn clean_cmd(args: &[String], err: &mut dyn Write, out: &mut dyn Write) -> Exit {
+    let Some(id) = args.first().filter(|a| !a.starts_with("--")) else {
+        return usage(
+            "clean needs a cleanup type, for example: sentinel clean user-temp --yes",
+            err,
+        );
+    };
+    let mut yes = false;
+    let mut db = None::<PathBuf>;
+    let mut it = args[1..].iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--yes" => yes = true,
+            "--db" => match it.next() {
+                Some(p) => db = Some(PathBuf::from(p)),
+                None => return usage("--db needs a path", err),
+            },
+            other => return usage(&format!("{other} does not apply to this command"), err),
+        }
+    }
+    let path = db.clone().or_else(default_db);
+    clean::clean(
+        clean::CleanOpts {
+            id: id.clone(),
+            yes,
+        },
+        path,
+        out,
+        err,
+    )
 }
 
 fn usage(msg: &str, err: &mut dyn Write) -> Exit {

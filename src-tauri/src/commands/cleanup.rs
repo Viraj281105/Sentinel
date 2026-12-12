@@ -2,13 +2,13 @@
 
 use std::sync::atomic::AtomicBool;
 
-use sentinel_cleanup::{CleanupProvider, Preview, PreviewLimits, ProviderInfo, preview};
+use sentinel_cleanup::{Preview, PreviewLimits, ProviderInfo, preview};
 use sentinel_safety::Policy;
 use serde::Serialize;
 use tauri::State;
 use ts_rs::TS;
 
-use super::error::{CommandError, ErrorKind};
+use super::error::CommandError;
 use crate::db::{Db, now_ms};
 use crate::{AppState, audit};
 
@@ -48,7 +48,11 @@ pub(crate) async fn cleanup_preview(
     let db = state.db.clone();
     let user = state.user.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let preview = run_preview(&crate::plugins::all_providers(&db), &policy, &provider)?;
+        let preview = sentinel_engine::ops::run_preview(
+            &crate::plugins::all_providers(&db),
+            &policy,
+            &provider,
+        )?;
         Ok(recorded(preview, &db, &user))
     })
     .await
@@ -105,32 +109,15 @@ pub(crate) async fn project_cleanup_preview(
     .map_err(|e| CommandError::internal("previewing project cleanup", e))?
 }
 
-fn run_preview(
-    all: &[Box<dyn CleanupProvider>],
-    policy: &Policy,
-    id: &str,
-) -> Result<Preview, CommandError> {
-    let p = all.iter().find(|p| p.info().id == id).ok_or_else(|| {
-        CommandError::new(
-            ErrorKind::NotFound,
-            format!("There is no cleanup type called {id}."),
-        )
-    })?;
-    Ok(preview(
-        p.as_ref(),
-        policy,
-        now_ms(),
-        PreviewLimits::default(),
-        &AtomicBool::new(false),
-    ))
-}
-
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
 
     use sentinel_cleanup::providers::UserTemp;
     use sentinel_safety::ProtectedSet;
+
+    use crate::commands::error::ErrorKind;
+    use sentinel_cleanup::CleanupProvider;
 
     use super::*;
 
@@ -141,10 +128,10 @@ mod tests {
         let all: Vec<Box<dyn CleanupProvider>> =
             vec![Box::new(UserTemp::with_root(dir.path().to_path_buf()))];
         let policy = Policy::new(ProtectedSet::new());
-        let p = run_preview(&all, &policy, "user-temp").unwrap();
+        let p = sentinel_engine::ops::run_preview(&all, &policy, "user-temp").unwrap();
         assert!(p.dry_run);
         assert_eq!(p.items.len(), 1);
-        let err = run_preview(&all, &policy, "nope").unwrap_err();
+        let err = sentinel_engine::ops::run_preview(&all, &policy, "nope").unwrap_err();
         assert_eq!(err.kind, ErrorKind::NotFound);
     }
 

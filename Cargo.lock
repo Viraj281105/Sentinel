@@ -2859,6 +2859,8 @@ version = "0.1.0-beta.1"
 dependencies = [
  "rusqlite",
  "sentinel-cleanup",
+ "sentinel-engine",
+ "sentinel-quarantine",
  "sentinel-safety",
  "sentinel-store",
  "serde",

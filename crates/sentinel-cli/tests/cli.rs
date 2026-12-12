@@ -195,10 +195,11 @@ fn preview_changes_nothing_and_says_so() {
 }
 
 #[test]
-fn help_says_cleaning_is_not_available_here() {
+fn help_says_only_clean_changes_anything() {
     let (c, out, _) = code(&["help"]);
     assert_eq!(c, 0);
-    assert!(out.contains("never changes anything"));
+    assert!(out.contains("Only `clean` changes anything"));
+    assert!(out.contains("--yes"));
 }
 
 #[test]
