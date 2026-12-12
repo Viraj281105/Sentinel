@@ -25,6 +25,7 @@ import type { Category } from "../bindings/Category";
 import type { PreviewResponse } from "../bindings/PreviewResponse";
 import type { ProviderInfo } from "../bindings/ProviderInfo";
 import { ByPlugin } from "../components/ByPlugin";
+import { CacheRootsPanel } from "../components/CacheRootsPanel";
 import { RecoveryPlanPanel } from "../components/RecoveryPlanPanel";
 import { PreviewResult } from "../components/PreviewResult";
 import { QuarantinePanel } from "../components/QuarantinePanel";
@@ -46,6 +47,8 @@ import { formatDays } from "../lib/format";
 import { describeError, ipc } from "../lib/ipc";
 import { RISK, RISK_TONE } from "../lib/risk";
 import { useCommand } from "../lib/useCommand";
+import { RecycleBinPanel } from "../components/RecycleBinPanel";
+import { PnpmGuide } from "../components/PnpmGuide";
 
 const CATEGORY_ICON: Record<Category, LucideIcon> = {
   windows: AppWindow,
@@ -71,9 +74,18 @@ const RISK_TEXT: Record<Tone, string> = {
   danger: "text-danger",
 };
 
-function ProviderCard({ info, onMoved }: { info: ProviderInfo; onMoved: () => void }) {
+function ProviderCard({
+  info,
+  onMoved,
+}: {
+  info: ProviderInfo;
+  onMoved: () => void;
+}) {
   const [state, setState] = useState<
-    { s: "idle" } | { s: "loading" } | { s: "done"; response: PreviewResponse } | { s: "error"; message: string }
+    | { s: "idle" }
+    | { s: "loading" }
+    | { s: "done"; response: PreviewResponse }
+    | { s: "error"; message: string }
   >({ s: "idle" });
   const run = async () => {
     setState({ s: "loading" });
@@ -85,7 +97,11 @@ function ProviderCard({ info, onMoved }: { info: ProviderInfo; onMoved: () => vo
   };
   return (
     <Panel
-      title={info.plugin ? `Plugin: ${info.plugin.pluginName} by ${info.plugin.author}` : CATEGORY[info.category].label}
+      title={
+        info.plugin
+          ? `Plugin: ${info.plugin.pluginName} by ${info.plugin.author}`
+          : CATEGORY[info.category].label
+      }
       icon={info.plugin ? Puzzle : CATEGORY_ICON[info.category]}
     >
       <div className="flex items-start gap-4">
@@ -93,9 +109,15 @@ function ProviderCard({ info, onMoved }: { info: ProviderInfo; onMoved: () => vo
           <h3 className="text-base font-semibold tracking-[-0.01em]">
             {info.plugin ? <ByPlugin inline>{info.name}</ByPlugin> : info.name}
           </h3>
-          <p className={cx("flex items-center gap-1.5 text-xs font-medium", RISK_TEXT[RISK_TONE[info.risk]])}>
+          <p
+            className={cx(
+              "flex items-center gap-1.5 text-xs font-medium",
+              RISK_TEXT[RISK_TONE[info.risk]],
+            )}
+          >
             <ShieldCheck className="size-3.5 shrink-0" aria-hidden />
-            {RISK[info.risk]} · only items unchanged for {formatDays(info.minAgeDays)}
+            {RISK[info.risk]} · only items unchanged for{" "}
+            {formatDays(info.minAgeDays)}
           </p>
           {info.plugin ? (
             <>
@@ -108,6 +130,9 @@ function ProviderCard({ info, onMoved }: { info: ProviderInfo; onMoved: () => vo
               <p className="text-ink-3">{info.onRemoval}</p>
             </>
           )}
+          {info.id === "pnpm-store" && (
+            <PnpmGuide onRemeasure={() => void run()} />
+          )}
           {info.note && (
             <Warning>
               {info.canClean ? "" : "Analysis only. "}
@@ -115,7 +140,11 @@ function ProviderCard({ info, onMoved }: { info: ProviderInfo; onMoved: () => vo
             </Warning>
           )}
         </div>
-        <Button icon={Eye} onClick={() => void run()} disabled={state.s === "loading"}>
+        <Button
+          icon={Eye}
+          onClick={() => void run()}
+          disabled={state.s === "loading"}
+        >
           {state.s === "done" ? "Preview again" : "Preview"}
         </Button>
       </div>
@@ -135,7 +164,13 @@ function ProviderCard({ info, onMoved }: { info: ProviderInfo; onMoved: () => vo
           response={state.response}
           providerName={info.name}
           onRun={(paths) => ipc.cleanupRun(info.id, paths)}
+          onDelete={
+            info.rebuildable
+              ? (paths, word) => ipc.cleanupDeleteRun(info.id, paths, word)
+              : undefined
+          }
           onMoved={onMoved}
+          perItem={info.perItemApproval}
         />
       )}
     </Panel>
@@ -143,22 +178,31 @@ function ProviderCard({ info, onMoved }: { info: ProviderInfo; onMoved: () => vo
 }
 
 export function Cleanup() {
-  const providers = useCommand(ipc.cleanupProviders);
+  const [listVersion, setListVersion] = useState(0);
+  // A new approved cache folder adds a cleanup type, so the list is read again when it changes.
+  const providers = useCommand(ipc.cleanupProviders, listVersion);
   const [version, setVersion] = useState(0);
   const moved = () => setVersion((v) => v + 1);
   return (
     <>
-      <PageHeader title="Cleanup" subtitle="See exactly what a cleanup would remove, and why." />
+      <PageHeader
+        title="Cleanup"
+        subtitle="See exactly what a cleanup would remove, and why."
+      />
       <Callout tone="accent" icon={ShieldCheck} className="mb-4">
         <span className="flex items-center gap-1.5">
           <span>
-            <span className="font-semibold text-ink">Nothing is removed without your confirmation.</span> Items go to
-            quarantine and can be restored for 14 days.
+            <span className="font-semibold text-ink">
+              Nothing is removed without your confirmation.
+            </span>{" "}
+            Items go to quarantine and can be restored for 14 days.
           </span>
           <InfoTip label="How cleanup works">
-            A preview only reads folder listings and file dates. When you confirm, items move to a private quarantine
-            folder on the same drive, where you can restore them for 14 days; after that they are deleted permanently.
-            Files in use are skipped. Which programs or projects an item belongs to is not shown yet.
+            A preview only reads folder listings and file dates. When you
+            confirm, items move to a private quarantine folder on the same
+            drive, where you can restore them for 14 days; after that they are
+            deleted permanently. Files in use are skipped. Which programs or
+            projects an item belongs to is not shown yet.
           </InfoTip>
         </span>
       </Callout>
@@ -176,11 +220,22 @@ export function Cleanup() {
             id: "types",
             label: "Cleanup types",
             icon: Brush,
-            badge: providers.status === "ok" ? providers.data.length : undefined,
+            badge:
+              providers.status === "ok" ? providers.data.length : undefined,
             render: () => (
               <>
                 {providers.status === "loading" && <Loading />}
-                {providers.status === "error" && <ErrorNote message={providers.message} />}
+                {providers.status === "error" && (
+                  <ErrorNote message={providers.message} />
+                )}
+                <div className="mb-3">
+                  <RecycleBinPanel />
+                </div>
+                <div className="mb-3">
+                  <CacheRootsPanel
+                    onChanged={() => setListVersion((v) => v + 1)}
+                  />
+                </div>
                 {providers.status === "ok" && (
                   <div className="stagger space-y-3">
                     {providers.data.map((p) => (

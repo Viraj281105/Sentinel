@@ -1,0 +1,32 @@
+[package]
+name = "sentinel-cli"
+description = "The sentinel command: read-only checks and reports that use the same code as the Sentinel window"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "sentinel"
+path = "src/main.rs"
+
+[lib]
+name = "sentinel_cli"
+path = "src/lib.rs"
+
+[dependencies]
+sentinel-cleanup = { path = "../sentinel-cleanup" }
+sentinel-engine = { path = "../sentinel-engine" }
+sentinel-quarantine = { path = "../sentinel-quarantine" }
+sentinel-safety = { path = "../sentinel-safety" }
+sentinel-store = { path = "../sentinel-store" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"
+rusqlite = { version = "0.43", features = ["bundled"] }

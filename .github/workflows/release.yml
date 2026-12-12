@@ -113,12 +113,16 @@ jobs:
       - name: Build the installer
         run: npx tauri build --ci
 
+      - name: Build the command line
+        run: cargo build --release --locked -p sentinel-cli
+
       - name: Collect the release files
         shell: bash
         run: |
           mkdir -p out portable
           cp "target/release/bundle/nsis/Sentinel_${VERSION}_x64-setup.exe" out/
           cp target/release/sentinel-app.exe portable/Sentinel.exe
+          cp target/release/sentinel.exe portable/sentinel.exe
           cp LICENSE NOTICE TRADEMARKS.md portable/
           (cd portable && 7z a -tzip "../out/Sentinel_${VERSION}_x64-portable.zip" . > /dev/null)
 

@@ -39,3 +39,26 @@ pub(crate) fn anomaly_report(
         state.scans.classify(p)
     })
 }
+
+/// What grew since the previous analysis, named in developer terms (project build output,
+/// package cache, ...), with how fast it returns and how to reclaim it. Read-only.
+#[tauri::command]
+pub(crate) async fn growth_causes(
+    state: State<'_, AppState>,
+    scan_id: Option<ScanId>,
+) -> Result<crate::insight::GrowthCauses, CommandError> {
+    let report = match anomaly::attribute(&state.db, scan_id, None, &|p| state.scans.classify(p)) {
+        Ok(r) => r,
+        Err(e) if crate::insight::needs_history(&e) => {
+            return Ok(crate::insight::GrowthCauses::NeedsHistory);
+        }
+        Err(e) => return Err(e),
+    };
+    let projects: Vec<_> = super::projects::saved_searches(&state.db)?
+        .into_iter()
+        .flat_map(|s| s.detection.projects)
+        .collect();
+    let providers = crate::plugins::all_providers(&state.db);
+    let known = crate::insight::known_places(&providers);
+    Ok(crate::insight::build(&state.db, &report, &projects, &known))
+}

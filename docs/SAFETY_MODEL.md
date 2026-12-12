@@ -244,3 +244,12 @@ deletes outright; there is no quarantine, restore or audit trail Sentinel could 
 for it, so offering it would break the rule that every deletion is reversible and
 audited. Adding it would need a separate maintainer decision and a design for what
 "reversible" means for images, build cache and volumes.
+
+## Immediate deletion, per-drive quarantine and hard links (phase 1)
+
+- **Delete now** exists only for output a tool regenerates (`ProviderInfo.rebuildable`). It lives in `sentinel-delete`, is refused for plugins, pnpm and anything else, needs the typed word `DELETE`, and re-checks every item exactly as a preview does before removing it. See ADR 0002.
+- **Quarantine is per drive.** A move is a rename and cannot cross drives, so an item on `D:` goes to an owner-only folder at the root of `D:`; the profile drive keeps the folder in the person's profile. `sentinel_quarantine::set::QuarantineSet` picks the quarantine for each path and finds the one holding an operation.
+- **Hard links.** `PreviewItem.freeable_bytes` is what removal gives back: a file with several names inside the item counts once, and a file with another name outside it counts zero. `bytes` stays the space the item occupies. The plan and the eligible totals use `freeable_bytes`.
+- **Measured, not estimated.** After a run the app reports the change in free space on the drive, measured before and after, rather than the size of what was selected.
+- **Idle period.** How long a project's build output must be unchanged is the person's choice (1 to 365 days, default 90) and is what every preview, plan and message uses.
+- **Not covered.** The seal key and the manifests are readable by a program running as the same person. Deleting from quarantine and the hourly purge cannot detect a clock set forward.

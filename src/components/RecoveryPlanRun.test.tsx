@@ -44,15 +44,21 @@ const plan: RecoveryPlan = {
 };
 
 const ran: PlanRunResponse = {
+  freeGainedBytes: 0,
   parts: [
     {
       source: "user-temp",
       sourceName: "Temporary files",
       error: null,
+      deleted: null,
       run: {
+        freeGainedBytes: 0,
+        otherOperations: [],
         operationId: "op-1",
         manifest: {
           version: 1,
+          volume: "c:",
+          seal: null,
           operationId: "op-1",
           provider: "user-temp",
           user: "x",
@@ -113,6 +119,8 @@ describe("running a plan", () => {
           { source: "user-temp", path: BIG },
           { source: "user-temp", path: SMALL },
         ],
+        delete: false,
+        confirmation: null,
       },
     ]);
     expect(refreshed).toBe(1);
@@ -141,5 +149,14 @@ describe("running a plan", () => {
     await userEvent.click(await makePlan());
     await userEvent.click(screen.getByRole("button", { name: "Move to quarantine" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("no quarantine folder");
+  });
+});
+
+describe("plan result wording", () => {
+  it("says quarantine frees nothing and reports the measured gain", async () => {
+    const { gainText } = await import("../lib/gain");
+    expect(gainText(0)).toBe("Free space gained: 0 bytes.");
+    expect(gainText(null)).toMatch(/could not be measured/);
+    expect(gainText(-5 * 1024 * 1024)).toMatch(/changed by -5\.00 MB/);
   });
 });

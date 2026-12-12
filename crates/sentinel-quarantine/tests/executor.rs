@@ -902,3 +902,96 @@ fn an_item_moved_just_before_a_crash_is_still_listed_restorable_and_purgeable() 
     let (ops, _) = h.q.operations().unwrap();
     assert_eq!(ops[0].entries[1].status, EntryStatus::Pending);
 }
+
+#[test]
+fn purge_operation_removes_only_that_operation_now_and_is_audited_as_early() {
+    let f = fx();
+    let mut log = Log::new();
+    f.q.quarantine(
+        &f.policy,
+        &f.provider,
+        &[f.temp.join("old.log")],
+        &ctx("op-a", now_ms()),
+        &mut sink(&mut log),
+    )
+    .unwrap();
+    f.q.quarantine(
+        &f.policy,
+        &f.provider,
+        &[f.temp.join("olddir")],
+        &ctx("op-b", now_ms()),
+        &mut sink(&mut log),
+    )
+    .unwrap();
+    log.clear();
+    let r =
+        f.q.purge_operation(&ctx("op-p", now_ms()), &mut sink(&mut log), "op-a")
+            .unwrap();
+    assert_eq!((r.operations_purged, r.entries_purged), (1, 1));
+    assert!(!f.q.root().join("op-a").exists());
+    assert!(
+        f.q.root().join("op-b").join("1").exists() || f.q.root().join("op-b").join("0").exists(),
+        "the other operation is untouched"
+    );
+    assert_eq!(log.len(), 2);
+    assert_eq!(log[0].kind, AuditKind::Purge);
+    assert_eq!(log[0].details["early"], true);
+    assert_eq!(log[1].outcome, Outcome::Succeeded);
+}
+
+#[test]
+fn purge_operation_does_not_follow_links_and_skips_restored_items() {
+    let f = fx();
+    let mut log = Log::new();
+    junction(&f.temp.join("sneaky"), &f.outside);
+    f.q.quarantine(
+        &f.policy,
+        &f.provider,
+        &[f.temp.join("sneaky"), f.temp.join("old.log")],
+        &ctx("op-l", now_ms()),
+        &mut sink(&mut log),
+    )
+    .unwrap();
+    f.q.restore(
+        &f.policy,
+        "op-l",
+        1,
+        &ctx("op-r", now_ms()),
+        &mut sink(&mut log),
+    )
+    .unwrap();
+    f.q.purge_operation(&ctx("op-p", now_ms()), &mut sink(&mut log), "op-l")
+        .unwrap();
+    assert!(
+        f.outside.join("precious.bin").exists(),
+        "the link's target survived"
+    );
+    assert!(
+        f.temp.join("old.log").exists(),
+        "a restored item is not purged"
+    );
+}
+
+#[test]
+fn purge_operation_refuses_a_name_that_could_escape() {
+    let f = fx();
+    let mut log = Log::new();
+    let e =
+        f.q.purge_operation(&ctx("op-p", now_ms()), &mut sink(&mut log), "..\\x")
+            .unwrap_err();
+    assert!(matches!(e, QuarantineError::NotFound(_)), "{e:?}");
+    assert!(log.is_empty());
+}
+
+#[test]
+fn a_clock_that_went_back_more_than_a_day_is_not_trusted() {
+    use sentinel_quarantine::clock_is_plausible;
+    let t = 1_700_000_000_000_i64;
+    assert!(clock_is_plausible(t, t));
+    assert!(clock_is_plausible(t, t + DAY_MS - 1));
+    assert!(!clock_is_plausible(t, t + DAY_MS + 1));
+    assert!(
+        clock_is_plausible(t + 400 * DAY_MS, t),
+        "going forward is allowed"
+    );
+}

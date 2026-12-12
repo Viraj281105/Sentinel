@@ -11,11 +11,12 @@ function plan(over: Partial<RecoveryPlan["plan"]> = {}): RecoveryPlan {
   return {
     generatedAtMs: Date.now(),
     considered: [
-      { source: "user-temp", name: "Temporary files", risk: "safe", eligibleItems: 2, eligibleBytes: 300 * MB, note: null },
+      { source: "user-temp", name: "Temporary files", risk: "safe", rebuildable: true, eligibleItems: 2, eligibleBytes: 300 * MB, note: null },
       {
         source: "project-artifacts",
         name: "Rebuildable folders in inactive projects",
         risk: "mediumRisk",
+        rebuildable: true,
         eligibleItems: 0,
         eligibleBytes: 0,
         note: "No projects have been searched yet.",

@@ -20,11 +20,14 @@ sentinel-classify = { path = "../crates/sentinel-classify" }
 sentinel-devenv = { path = "../crates/sentinel-devenv" }
 sentinel-inventory = { path = "../crates/sentinel-inventory" }
 sentinel-quarantine = { path = "../crates/sentinel-quarantine" }
+sentinel-delete = { path = "../crates/sentinel-delete" }
+sentinel-insight = { path = "../crates/sentinel-insight" }
 sentinel-cleanup = { path = "../crates/sentinel-cleanup" }
 sentinel-containers = { path = "../crates/sentinel-containers" }
 sentinel-safety = { path = "../crates/sentinel-safety" }
 sentinel-scanner = { path = "../crates/sentinel-scanner" }
 sentinel-store = { path = "../crates/sentinel-store" }
+sentinel-engine = { path = "../crates/sentinel-engine" }
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-dialog = "2"
 tauri-winrt-notification = "0.7"
@@ -43,6 +46,8 @@ version = "0.62"
 features = [
   "Win32_Foundation",
   "Win32_Security",
+  "Win32_Storage_FileSystem",
+  "Win32_UI_Shell",
   "Win32_System_Threading",
   "Win32_System_WindowsProgramming",
 ]

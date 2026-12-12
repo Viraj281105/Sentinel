@@ -123,6 +123,9 @@ Security review, fuzzing of path handling, performance budget, public-release do
 
 Order of future work (direction approved 2026-12-01; each phase still needs its design):
 [superpowers/specs/2026-12-01-sentinel-roadmap-design.md](superpowers/specs/2026-12-01-sentinel-roadmap-design.md).
+Per-phase designs and implementation plans (2026-12-12, approved). Status: phase 1 (cleanup that frees space) is implemented on branch `feat/phases-1-6`; later phases follow the same index:
+Per-phase designs and implementation plans (2026-12-12, planning only, awaiting approval):
+[superpowers/2026-12-12-index.md](superpowers/2026-12-12-index.md).
 
 Release 0.1.0 is not published yet. Before publishing: phase 1 of the roadmap above (cleanup
 that actually frees space; not started, its design is still open), then the remaining checks in

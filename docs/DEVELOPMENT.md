@@ -168,3 +168,20 @@ and `cargo audit`.
 - Remote: `https://github.com/Viraj281105/Sentinel`. Single-developer project: commits
   go directly to `main`, pushed by the maintainer's standing instruction.
 - Never commit `.env`, credentials, tokens, `target/`, `node_modules/`.
+
+## The `sentinel` command
+
+`crates/sentinel-cli` builds `sentinel.exe`. It is not part of the installer yet. Everything is read-only except `clean`.
+
+```powershell
+cargo run -q -p sentinel-cli -- version
+cargo run -q -p sentinel-cli -- audit verify
+cargo run -q -p sentinel-cli -- report --redact
+cargo run -q -p sentinel-cli -- preview --json
+```
+
+Exit codes: 0 done, 1 nothing to do, 2 bad command line, 3 a check failed (a broken activity log),
+4 partly done, 5 database unavailable, 10 internal error. `--db PATH` points at another
+`sentinel.db`; by default it reads `%LOCALAPPDATA%\dev.sentinel.app\sentinel.db` and never creates one.
+
+`clean TYPE --yes` moves what a cleanup type finds into quarantine through `sentinel-engine`, the crate the window also uses (settings, activity log, cleanup types and cleanup execution). Plan files, deleting at once, per-item types, and restore or purge from the command line are not built; use the window for those.

@@ -192,7 +192,7 @@ fn file_database_persists_across_reopen() {
             .unwrap()
     };
     let s = Store::open(&path).unwrap();
-    assert_eq!(s.schema_version().unwrap(), 7);
+    assert_eq!(s.schema_version().unwrap(), 9);
     assert_eq!(s.latest_scan().unwrap().unwrap().id, id);
 }
 
@@ -285,7 +285,7 @@ fn upgrades_a_version_1_database_in_place() {
     {
         let conn = rusqlite::Connection::open(&path).unwrap();
         conn.execute_batch(
-            "DROP TABLE plugins; DROP TABLE settings; DROP TABLE project_searches; DROP TABLE audit_log; DROP TABLE scan_categories;
+            "DROP TABLE docker_snapshots; DROP TABLE approved_cache_roots; DROP TABLE plugins; DROP TABLE settings; DROP TABLE project_searches; DROP TABLE audit_log; DROP TABLE scan_categories;
              ALTER TABLE scan_nodes DROP COLUMN newest_ms;
              ALTER TABLE scan_largest_files DROP COLUMN modified_ms;
              PRAGMA user_version = 1;",
@@ -293,7 +293,7 @@ fn upgrades_a_version_1_database_in_place() {
         .unwrap();
     }
     let s = Store::open(&path).unwrap();
-    assert_eq!(s.schema_version().unwrap(), 7);
+    assert_eq!(s.schema_version().unwrap(), 9);
     assert_eq!(
         s.latest_scan().unwrap().unwrap().id,
         id,
@@ -688,4 +688,99 @@ fn plugins_are_saved_replaced_switched_and_removed() {
     assert!(s.remove_plugin("example.acme").unwrap());
     assert!(!s.remove_plugin("example.acme").unwrap());
     assert!(s.plugins().unwrap().is_empty());
+}
+
+#[test]
+fn cache_roots_are_kept_replaced_and_forgotten() {
+    let s = Store::open_in_memory().unwrap();
+    assert!(s.approved_cache_roots().unwrap().is_empty());
+    let row = |src: &str| sentinel_store::CacheRootRow {
+        path: r"D:\npm-cache".into(),
+        kind: "npm".into(),
+        source: src.into(),
+        approved_at_ms: 5,
+    };
+    s.approve_cache_root(&row("environment variable npm_config_cache"))
+        .unwrap();
+    s.approve_cache_root(&row("again")).unwrap();
+    let all = s.approved_cache_roots().unwrap();
+    assert_eq!(all.len(), 1);
+    assert_eq!(all[0].source, "again");
+    assert!(s.forget_cache_root(r"D:\npm-cache").unwrap());
+    assert!(!s.forget_cache_root(r"D:\npm-cache").unwrap());
+}
+
+mod docker_snapshots {
+    #![allow(clippy::unwrap_used)]
+
+    use sentinel_store::{DockerSnapshot, MAX_TOP_IMAGES, Store, docker_snapshots_to_thin};
+
+    const DAY: i64 = 86_400_000;
+
+    fn snap(at_ms: i64) -> DockerSnapshot {
+        DockerSnapshot {
+            at_ms,
+            images_bytes: Some(10),
+            containers_bytes: Some(1),
+            volumes_bytes: None,
+            build_cache_bytes: Some(5),
+            vhdx_bytes: 100,
+            top_images: vec![],
+        }
+    }
+
+    #[test]
+    fn a_snapshot_round_trips_and_missing_figures_stay_missing() {
+        let s = Store::open_in_memory().unwrap();
+        s.record_docker_snapshot(&snap(1000)).unwrap();
+        let got = s.docker_history(0).unwrap();
+        assert_eq!(got, vec![snap(1000)]);
+        assert_eq!(got[0].volumes_bytes, None);
+        assert_eq!(s.latest_docker_snapshot_ms().unwrap(), Some(1000));
+        assert!(s.docker_history(2000).unwrap().is_empty());
+    }
+
+    #[test]
+    fn only_top_five_image_names_kept() {
+        let s = Store::open_in_memory().unwrap();
+        let mut one = snap(1);
+        one.top_images = (1..=9).map(|i| (format!("img{i}"), i * 100)).collect();
+        s.record_docker_snapshot(&one).unwrap();
+        let top = &s.docker_history(0).unwrap()[0].top_images;
+        assert_eq!(top.len(), MAX_TOP_IMAGES);
+        assert_eq!(top[0], ("img9".to_owned(), 900), "the largest come first");
+        assert!(!top.iter().any(|(n, _)| n == "img4"));
+    }
+
+    #[test]
+    fn snapshots_are_thinned() {
+        let now = 400 * DAY;
+        // 30 snapshots in the last hour-ish window: the newest 24 stay, the other 6 share days.
+        let recent: Vec<(i64, i64)> = (0..30).map(|i| (i, now - i * 60_000)).collect();
+        assert!(
+            docker_snapshots_to_thin(now, &recent).is_empty()
+                || docker_snapshots_to_thin(now, &recent).len() <= 6
+        );
+        // Two on one old day: one goes. One older than a year: it goes.
+        let rows = vec![
+            (100, now - 40 * DAY),
+            (101, now - 40 * DAY - 1000),
+            (102, now - 380 * DAY),
+        ];
+        let mut padding: Vec<(i64, i64)> = (0..24).map(|i| (200 + i, now - i * 1000)).collect();
+        padding.extend(rows);
+        let drop = docker_snapshots_to_thin(now, &padding);
+        assert!(drop.contains(&102), "older than a year goes");
+        assert_eq!(
+            drop.iter().filter(|id| **id == 100 || **id == 101).count(),
+            1,
+            "one per week survives"
+        );
+    }
+
+    #[test]
+    fn the_newest_24_are_never_thinned() {
+        let rows: Vec<(i64, i64)> = (0..24).map(|i| (i, i)).collect();
+        assert!(docker_snapshots_to_thin(10 * DAY, &rows).is_empty());
+    }
 }

@@ -20,7 +20,11 @@
 //! user and on the same volume as the user's TEMP folder. Items on other volumes are
 //! refused until a per-volume location with an owner-only ACL is designed.
 
+pub mod acl;
+pub mod holders;
 mod rename;
+pub mod seal;
+pub mod set;
 
 use std::fs;
 use std::io;
@@ -109,6 +113,12 @@ pub struct ManifestEntry {
 pub struct Manifest {
     pub version: u32,
     pub operation_id: String,
+    /// The drive this quarantine folder is on (for example `d:`); empty in older manifests.
+    #[serde(default)]
+    pub volume: String,
+    /// Keyed hash over what a restore relies on, set when the quarantine has a seal key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seal: Option<String>,
     pub provider: String,
     pub user: String,
     #[ts(type = "number")]
@@ -140,6 +150,10 @@ pub struct PurgeReport {
 #[derive(Debug, Clone)]
 pub struct Quarantine {
     root: PathBuf,
+    /// A folder at the root of a drive: created owner-only and checked before every use.
+    secured: bool,
+    /// Key for sealing manifests; see [`seal::seal`].
+    seal_key: Option<Vec<u8>>,
 }
 
 fn drive_of(p: &Path) -> Option<String> {
@@ -174,7 +188,28 @@ impl Quarantine {
 
     /// A quarantine at an explicit location. For tests and fixtures.
     pub fn at(root: PathBuf) -> Self {
-        Self { root }
+        Self {
+            root,
+            secured: false,
+            seal_key: None,
+        }
+    }
+
+    /// A quarantine on the drive `volume_root` (for example `D:\`), in a folder named for the
+    /// person (`tag`). The folder is created with an access list for that person only, and an
+    /// existing one is used only if its owner and access list check out. Manifests are sealed
+    /// with `seal_key`.
+    pub fn for_volume(volume_root: &Path, tag: &str, seal_key: Vec<u8>) -> Self {
+        Self {
+            root: volume_root.join(format!("{DIR_NAME}-{tag}")),
+            secured: true,
+            seal_key: Some(seal_key),
+        }
+    }
+
+    /// The drive this quarantine is on, lower case (`d:`).
+    pub fn volume(&self) -> Option<String> {
+        drive_of(&self.root)
     }
 
     pub fn root(&self) -> &Path {
@@ -189,7 +224,11 @@ impl Quarantine {
     /// spelled with 8.3 short names (e.g. `C:\Users\RUNNER~1\...`) differs from its
     /// canonical form without involving any link.
     fn ensure_root(&self) -> Result<PathBuf, QuarantineError> {
-        fs::create_dir_all(&self.root).map_err(io_err(&self.root))?;
+        if self.secured {
+            self.ensure_secured_root()?;
+        } else {
+            fs::create_dir_all(&self.root).map_err(io_err(&self.root))?;
+        }
         for dir in [Some(self.root.as_path()), self.root.parent()]
             .into_iter()
             .flatten()
@@ -207,6 +246,28 @@ impl Quarantine {
         Ok(canon.as_path().to_path_buf())
     }
 
+    /// Create a drive-root quarantine owner-only, or check an existing one is exactly that.
+    fn ensure_secured_root(&self) -> Result<(), QuarantineError> {
+        match fs::symlink_metadata(&self.root) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                acl::create_owner_only(&self.root).map_err(|e| {
+                    QuarantineError::UnsafeLocation(format!(
+                        "the quarantine folder {} could not be created: {e}",
+                        self.root.display()
+                    ))
+                })?;
+            }
+            Err(e) => return Err(io_err(&self.root)(e)),
+            Ok(_) => {}
+        }
+        acl::verify_owner_only(&self.root).map_err(|why| {
+            QuarantineError::UnsafeLocation(format!(
+                "{} was not used because {why}",
+                self.root.display()
+            ))
+        })
+    }
+
     fn operation_dir(&self, operation_id: &str) -> Result<PathBuf, QuarantineError> {
         if !valid_operation_id(operation_id) {
             return Err(QuarantineError::NotFound(operation_id.to_owned()));
@@ -221,11 +282,19 @@ impl Quarantine {
     /// Entries still marked `Pending` whose item is nevertheless present were moved just
     /// before a crash could update the record; they are reported as quarantined so they can
     /// be restored and eventually purged instead of being stranded.
-    fn read_manifest(dir: &Path) -> Result<Manifest, QuarantineError> {
+    fn read_manifest(&self, dir: &Path) -> Result<Manifest, QuarantineError> {
         let path = dir.join(MANIFEST);
         let text = fs::read_to_string(&path).map_err(io_err(&path))?;
         let mut m: Manifest = serde_json::from_str(&text)
             .map_err(|e| QuarantineError::BadManifest(format!("{}: {e}", path.display())))?;
+        if let Some(key) = &self.seal_key
+            && !seal::verify(key, &m)
+        {
+            return Err(QuarantineError::BadManifest(format!(
+                "{} does not match its seal, so it was not used",
+                path.display()
+            )));
+        }
         if m.version != MANIFEST_VERSION {
             return Err(QuarantineError::BadManifest(format!(
                 "unsupported manifest version {}",
@@ -254,8 +323,17 @@ impl Quarantine {
     }
 
     /// Write the manifest atomically (temporary file, then replace).
-    fn write_manifest(dir: &Path, m: &Manifest) -> Result<(), QuarantineError> {
+    fn write_manifest(&self, dir: &Path, m: &Manifest) -> Result<(), QuarantineError> {
         let tmp = dir.join("manifest.json.tmp");
+        let mut sealed;
+        let m = match &self.seal_key {
+            Some(key) => {
+                sealed = m.clone();
+                sealed.seal = Some(seal::seal(key, m));
+                &sealed
+            }
+            None => m,
+        };
         let text = serde_json::to_vec_pretty(m)
             .map_err(|e| QuarantineError::BadManifest(e.to_string()))?;
         fs::write(&tmp, text).map_err(io_err(&tmp))?;
@@ -368,6 +446,8 @@ impl Quarantine {
         let mut manifest = Manifest {
             version: MANIFEST_VERSION,
             operation_id: ctx.operation_id.to_owned(),
+            volume: drive_of(&root).unwrap_or_default(),
+            seal: None,
             provider: info.id.to_owned(),
             user: ctx.user.to_owned(),
             created_at_ms: ctx.now_ms,
@@ -385,7 +465,7 @@ impl Quarantine {
                 })
                 .collect(),
         };
-        Self::write_manifest(&op_dir, &manifest)?;
+        self.write_manifest(&op_dir, &manifest)?;
 
         let provider_roots: Vec<PathBuf> = provider
             .roots()
@@ -425,7 +505,7 @@ impl Quarantine {
                 }
             };
             manifest.entries[i].status = status;
-            Self::write_manifest(&op_dir, &manifest)?;
+            self.write_manifest(&op_dir, &manifest)?;
         }
 
         let any_moved = manifest
@@ -504,7 +584,7 @@ impl Quarantine {
         let handle = match target.open_verified(policy) {
             Ok(h) => h,
             Err(SafetyError::Io { source, .. }) if is_in_use(&source) => {
-                return skip("it is in use by another program");
+                return skip(&holders::in_use_reason(target.path()));
             }
             Err(SafetyError::PermissionDenied(_)) => {
                 return skip("it is in use or not accessible");
@@ -514,7 +594,7 @@ impl Quarantine {
         let dest = op_dir.join(index.to_string());
         match rename_by_handle(&handle, &dest) {
             Ok(()) => EntryStatus::Quarantined,
-            Err(e) if is_in_use(&e) => skip("it is in use by another program"),
+            Err(e) if is_in_use(&e) => skip(&holders::in_use_reason(target.path())),
             Err(e) => EntryStatus::Failed {
                 reason: e.to_string(),
             },
@@ -538,7 +618,7 @@ impl Quarantine {
             if !md.is_dir() || is_reparse(&md) {
                 continue;
             }
-            match Self::read_manifest(&e.path()) {
+            match self.read_manifest(&e.path()) {
                 Ok(m) => ops.push(m),
                 Err(err) => problems.push(err.to_string()),
             }
@@ -558,7 +638,7 @@ impl Quarantine {
         audit: &mut AuditSink<'_>,
     ) -> Result<ManifestEntry, QuarantineError> {
         let op_dir = self.operation_dir(operation_id)?;
-        let mut manifest = Self::read_manifest(&op_dir)?;
+        let mut manifest = self.read_manifest(&op_dir)?;
         let pos = manifest
             .entries
             .iter()
@@ -615,7 +695,7 @@ impl Quarantine {
         });
         let outcome = if result.is_ok() {
             manifest.entries[pos].status = EntryStatus::Restored;
-            Self::write_manifest(&op_dir, &manifest)?;
+            self.write_manifest(&op_dir, &manifest)?;
             Outcome::Succeeded
         } else {
             Outcome::Failed
@@ -654,14 +734,45 @@ impl Quarantine {
         let mut report = PurgeReport::default();
         let (ops, problems) = self.operations()?;
         report.errors.extend(problems);
-        for mut m in ops.into_iter().filter(|m| m.expires_at_ms <= ctx.now_ms) {
+        for m in ops.into_iter().filter(|m| m.expires_at_ms <= ctx.now_ms) {
+            self.purge_manifest(m, ctx, audit, false, &mut report)?;
+        }
+        Ok(report)
+    }
+
+    /// Permanently remove one operation's items now, before their retention ends, because the
+    /// person asked to. Recorded as an early purge; items already restored are not touched.
+    pub fn purge_operation(
+        &self,
+        ctx: &Context<'_>,
+        audit: &mut AuditSink<'_>,
+        operation_id: &str,
+    ) -> Result<PurgeReport, QuarantineError> {
+        let op_dir = self.operation_dir(operation_id)?;
+        let m = self.read_manifest(&op_dir)?;
+        let mut report = PurgeReport::default();
+        self.purge_manifest(m, ctx, audit, true, &mut report)?;
+        Ok(report)
+    }
+
+    /// Remove the quarantined items of one operation and record it. `early` marks a purge
+    /// the person asked for ahead of the retention period.
+    fn purge_manifest(
+        &self,
+        mut m: Manifest,
+        ctx: &Context<'_>,
+        audit: &mut AuditSink<'_>,
+        early: bool,
+        report: &mut PurgeReport,
+    ) -> Result<(), QuarantineError> {
+        {
             // A folder whose name cannot be an operation id is reported, not allowed to
             // stop the other operations from expiring.
             let op_dir = match self.operation_dir(&m.operation_id) {
                 Ok(d) => d,
                 Err(e) => {
                     report.errors.push(e.to_string());
-                    continue;
+                    return Ok(());
                 }
             };
             let doomed: Vec<usize> = m
@@ -680,15 +791,23 @@ impl Quarantine {
                 user: ctx.user.to_owned(),
                 items: doomed.len() as u64,
                 bytes,
-                policy: format!(
-                    "Permanently remove items of quarantine operation {} after the 14-day \
-                     retention period",
-                    m.operation_id
-                ),
-                approval: Approval::Automatic,
+                policy: if early {
+                    format!(
+                        "Permanently remove items of quarantine operation {} now, at the \
+                         person's request, before the 14-day retention period ended",
+                        m.operation_id
+                    )
+                } else {
+                    format!(
+                        "Permanently remove items of quarantine operation {} after the \
+                         14-day retention period",
+                        m.operation_id
+                    )
+                },
+                approval: if early { Approval::UserApproved } else { Approval::Automatic },
                 outcome: Outcome::Started,
                 errors: vec![],
-                details: serde_json::json!({ "quarantineOperation": m.operation_id }),
+                details: serde_json::json!({ "quarantineOperation": m.operation_id, "early": early }),
             })
             .map_err(QuarantineError::AuditUnavailable)?;
 
@@ -711,7 +830,7 @@ impl Quarantine {
                     errors.push(format!("{}: {e}", op_dir.display()));
                 }
             } else {
-                Self::write_manifest(&op_dir, &m)?;
+                self.write_manifest(&op_dir, &m)?;
             }
             let purged = m
                 .entries
@@ -730,7 +849,11 @@ impl Quarantine {
                 items: purged as u64,
                 bytes: if errors.is_empty() { bytes } else { 0 },
                 policy: "Result of the purge started above".into(),
-                approval: Approval::Automatic,
+                approval: if early {
+                    Approval::UserApproved
+                } else {
+                    Approval::Automatic
+                },
                 outcome: if errors.is_empty() {
                     Outcome::Succeeded
                 } else if purged > 0 {
@@ -739,14 +862,14 @@ impl Quarantine {
                     Outcome::Failed
                 },
                 errors: errors.clone(),
-                details: serde_json::json!({ "quarantineOperation": m.operation_id }),
+                details: serde_json::json!({ "quarantineOperation": m.operation_id, "early": early }),
             };
             if let Err(err) = audit(record) {
                 tracing::error!(error = %err, "could not record purge outcome");
             }
             report.errors.extend(errors);
         }
-        Ok(report)
+        Ok(())
     }
 }
 
@@ -779,6 +902,14 @@ fn remove_without_following(path: &Path) -> io::Result<()> {
     } else {
         fs::remove_file(path)
     }
+}
+
+/// A clock reading is trusted for deleting expired items only if it has not gone back by more
+/// than a day since the app last saw the time. A clock set far ahead would expire everything;
+/// one set back would only delay, so only the first is guarded: `last_seen_ms` is the latest time
+/// recorded, and a reading more than a day *behind* it means the clock cannot be relied on.
+pub fn clock_is_plausible(now_ms: i64, last_seen_ms: i64) -> bool {
+    now_ms >= last_seen_ms - 24 * 60 * 60 * 1000
 }
 
 #[cfg(test)]

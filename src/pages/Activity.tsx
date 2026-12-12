@@ -3,6 +3,7 @@ import {
   Archive,
   Eye,
   Fingerprint,
+  HardDriveDownload,
   History,
   Puzzle,
   RotateCcw,
@@ -36,6 +37,9 @@ const KIND: Record<AuditKind, string> = {
   restore: "Restored from quarantine",
   purge: "Expired quarantine removed",
   plugin: "Plugin changed",
+  delete: "Deleted at once",
+  guidedReclaim: "Disk space measured after your steps",
+  emptyBin: "Recycle Bin emptied",
 };
 
 const KIND_ICON: Record<AuditKind, LucideIcon> = {
@@ -44,6 +48,9 @@ const KIND_ICON: Record<AuditKind, LucideIcon> = {
   restore: RotateCcw,
   purge: Trash2,
   plugin: Puzzle,
+  delete: Trash2,
+  guidedReclaim: HardDriveDownload,
+  emptyBin: Trash2,
 };
 
 const OUTCOME: Record<Outcome, string> = {

@@ -101,3 +101,32 @@ describe("ConfirmMove focus", () => {
     expect(screen.getByTestId("preview")).toHaveFocus();
   });
 });
+
+describe("ConfirmMove in delete mode", () => {
+  const items = [{ path: "C:\\Cache\\a", bytes: 2048, kind: "folder" as const }];
+
+  it("keeps the delete button disabled until DELETE is typed exactly", async () => {
+    const onConfirm = vi.fn();
+    render(<ConfirmMove providerName="npm cache" items={items} busy={false} mode="delete" onConfirm={onConfirm} onCancel={() => undefined} />);
+    const button = screen.getByRole("button", { name: "Delete now" });
+    expect(button).toBeDisabled();
+    await userEvent.type(screen.getByRole("textbox"), "delete");
+    expect(button).toBeDisabled();
+    await userEvent.clear(screen.getByRole("textbox"));
+    await userEvent.type(screen.getByRole("textbox"), "DELETE");
+    expect(button).toBeEnabled();
+    await userEvent.click(button);
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it("says deleted items cannot be restored", () => {
+    render(<ConfirmMove providerName="npm cache" items={items} busy={false} mode="delete" onConfirm={() => undefined} onCancel={() => undefined} />);
+    expect(screen.getByText(/cannot be restored/)).toBeInTheDocument();
+  });
+
+  it("quarantine mode needs no typing and says moving frees nothing yet", () => {
+    render(<ConfirmMove providerName="npm cache" items={items} busy={false} onConfirm={() => undefined} onCancel={() => undefined} />);
+    expect(screen.getByRole("button", { name: "Move to quarantine" })).toBeEnabled();
+    expect(screen.getByText(/does not free space until they are deleted/)).toBeInTheDocument();
+  });
+});

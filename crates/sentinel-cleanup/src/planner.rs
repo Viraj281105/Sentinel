@@ -37,18 +37,18 @@ pub struct Candidate {
 
 /// The eligible items of a preview. Analysis-only providers contribute nothing.
 pub fn candidates_from_preview(p: &Preview) -> Vec<Candidate> {
-    if !p.provider.can_clean {
+    if !p.provider.can_clean || p.provider.per_item_approval {
         return Vec::new();
     }
     p.items
         .iter()
-        .filter(|i| i.decision == Decision::Eligible && i.bytes > 0)
+        .filter(|i| i.decision == Decision::Eligible && i.freeable_bytes > 0)
         .map(|i| Candidate {
             source: p.provider.id.to_owned(),
             source_name: p.provider.name.to_owned(),
             path: i.path.clone(),
             kind: i.kind,
-            bytes: i.bytes,
+            bytes: i.freeable_bytes,
             risk: p.provider.risk,
             on_removal: p.provider.on_removal.to_owned(),
         })

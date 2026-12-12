@@ -4,18 +4,19 @@
 //! application state and exposes typed IPC commands. Business logic lives in the
 //! `sentinel-*` crates.
 
+pub(crate) use sentinel_engine::{
+    audit, cache_roots, db, lowspace, plugins, prefs, recovery, schedule,
+};
+
 mod anomaly;
-mod audit;
 mod background;
 mod commands;
-mod db;
 mod history;
+mod insight;
 mod logging;
-mod lowspace;
-mod plugins;
-mod prefs;
+mod palette;
 mod query;
-mod recovery;
+mod recycle;
 mod scans;
 mod single_instance;
 mod startup;
@@ -36,7 +37,7 @@ pub(crate) struct AppState {
     /// Plugin files inspected this session, waiting for approval.
     pub pending_plugins: std::sync::Arc<plugins::Pending>,
     /// The user's quarantine; `None` if the profile folder cannot be located.
-    pub quarantine: Option<sentinel_quarantine::Quarantine>,
+    pub quarantine: Option<sentinel_quarantine::set::QuarantineSet>,
     /// Background mode is on: closing the window hides it instead of quitting. Mirrors the saved
     /// preference so the close handler does not read the database.
     pub background: std::sync::atomic::AtomicBool,
@@ -62,10 +63,14 @@ fn start_low_space_alerts(app: tauri::AppHandle) {
             let mut tracker = lowspace::LowSpaceTracker::default();
             loop {
                 let state = app.state::<AppState>();
-                let enabled = prefs::load(&state.db).is_ok_and(|p| p.low_space_alerts);
+                let loaded = prefs::load(&state.db).ok();
+                let enabled = loaded.is_some_and(|p| p.low_space_alerts);
+                let rules = loaded.map_or_else(lowspace::Rules::default, |p| {
+                    lowspace::Rules::clamped(p.alert_free_percent, p.alert_growth_gb_per_day)
+                });
                 if enabled {
                     match sentinel_scanner::drives::list_drives() {
-                        Ok(drives) => lowspace::check(true, &drives, &mut tracker, &mut |title, body| {
+                        Ok(drives) => lowspace::check(true, &drives, db::now_ms(), &rules, &mut tracker, &mut |title, body| {
                             if let Err(err) = Toast::new(&app_id).title(title).text1(body).show() {
                                 tracing::warn!(error = %err, "could not show the low-space notification");
                             }
@@ -78,6 +83,41 @@ fn start_low_space_alerts(app: tauri::AppHandle) {
         });
     if let Err(err) = spawned {
         tracing::warn!(error = %err, "could not start the low-space check");
+    }
+}
+
+/// Update the saved analysis on the schedule the person chose (off by default).
+fn start_scheduled_scans(app: tauri::AppHandle) {
+    let spawned = std::thread::Builder::new()
+        .name("sentinel-schedule".into())
+        .spawn(move || {
+            // Let the start-up settle before the first check.
+            std::thread::sleep(std::time::Duration::from_secs(120));
+            loop {
+                let state = app.state::<AppState>();
+                let running = state.scans.status().is_ok_and(|s| s.running.is_some());
+                schedule::tick(&state.db, db::now_ms(), running, &mut || {
+                    let options = sentinel_scanner::scan::ScanOptions {
+                        low_priority: true,
+                        ..Default::default()
+                    };
+                    let events = commands::scan::TauriEvents(app.clone());
+                    match state.scans.update_with(options, events) {
+                        Ok(id) => {
+                            tracing::info!(id, "scheduled analysis started");
+                            true
+                        }
+                        Err(err) => {
+                            tracing::info!(error = %err.message, "scheduled analysis not started");
+                            false
+                        }
+                    }
+                });
+                std::thread::sleep(schedule::CHECK_EVERY);
+            }
+        });
+    if let Err(err) = spawned {
+        tracing::warn!(error = %err, "could not start the analysis schedule");
     }
 }
 
@@ -116,10 +156,16 @@ pub fn run() {
             app.manage(guard);
             let db = db::Db::open(&app.path().app_local_data_dir()?)?;
             let user = audit::current_user();
-            let quarantine = sentinel_quarantine::Quarantine::for_current_user();
-            if let Some(q) = &quarantine {
+            let quarantine = match sentinel_engine::ops::seal_key(&db) {
+                Ok(key) => Some(sentinel_quarantine::set::QuarantineSet::for_current_user(key)),
+                Err(why) => {
+                    tracing::error!(%why, "no quarantine key, so no quarantine is offered");
+                    None
+                }
+            };
+            if let Some(set) = &quarantine {
                 commands::quarantine::purge_expired_in_background(
-                    q.clone(),
+                    set.clone(),
                     db.clone(),
                     user.clone(),
                 );
@@ -142,6 +188,7 @@ pub fn run() {
             });
             app.state::<AppState>().scans.resume_watch();
             start_low_space_alerts(app.handle().clone());
+            start_scheduled_scans(app.handle().clone());
 
             // Background mode: the tray icon, and a hidden start when launched at sign-in.
             // If the tray cannot be created the window is shown and closing quits as usual, so
@@ -153,6 +200,16 @@ pub fn run() {
                     .background
                     .store(false, std::sync::atomic::Ordering::SeqCst);
                 tray_ok = false;
+            }
+            // Paint the window in the saved theme before anything shows it.
+            if let Some(w) = app.get_webview_window("main") {
+                let p = palette::startup_palette(
+                    palette::saved(&app.state::<AppState>().db).as_deref(),
+                    palette::windows_prefers_light(),
+                );
+                let (r, g, b) = p.background;
+                let _ = w.set_background_color(Some(tauri::window::Color(r, g, b, 255)));
+                let _ = w.set_theme(Some(if p.dark { tauri::Theme::Dark } else { tauri::Theme::Light }));
             }
             let args: Vec<String> = std::env::args().collect();
             if !(tray_ok && background::wants_hidden_start(&args, run_in_background)) {
@@ -187,6 +244,14 @@ pub fn run() {
             commands::history::growth_history,
             commands::history::folder_history,
             commands::history::anomaly_report,
+            commands::history::growth_causes,
+            commands::projects::stale_git_worktrees,
+            commands::prefs::set_theme_hint,
+            commands::delete::recycle_bin_status,
+            commands::delete::recycle_bin_empty,
+            commands::containers::reclaim_guide,
+            commands::containers::docker_history,
+            commands::containers::reclaim_remeasure,
             commands::query::query_saved_analysis,
             commands::plugins::plugins_list,
             commands::plugins::plugin_inspect,
@@ -199,6 +264,9 @@ pub fn run() {
             commands::scan::scan_largest_files,
             commands::cleanup::cleanup_providers,
             commands::cleanup::cleanup_preview,
+            commands::cleanup::cache_roots,
+            commands::cleanup::cache_root_approve,
+            commands::cleanup::cache_root_forget,
             commands::activity::audit_log,
             commands::activity::audit_verify,
             commands::projects::project_searches,
@@ -211,12 +279,15 @@ pub fn run() {
             commands::containers::docker_overview,
             commands::containers::wsl_distros,
             commands::quarantine::cleanup_run,
+            commands::delete::cleanup_delete_run,
+            commands::delete::project_delete_run,
             commands::quarantine::project_cleanup_run,
             commands::cleanup::project_cleanup_preview,
             commands::recovery::plan_recovery,
             commands::recovery::run_recovery_plan,
             commands::quarantine::quarantine_contents,
             commands::quarantine::quarantine_restore,
+            commands::quarantine::quarantine_purge,
         ])
         .run(tauri::generate_context!());
 

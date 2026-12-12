@@ -208,6 +208,13 @@ pub fn query_drive(root: &str) -> Drive {
     query(root, system_root().as_deref())
 }
 
+/// Free bytes on the volume at `root` (for example `C:\`), measured the same way the
+/// Storage page shows them. `None` when the volume cannot be queried. Used to report what a
+/// cleanup really gained, rather than what was estimated.
+pub fn free_bytes(root: &str) -> Option<u64> {
+    query_drive(root).space.map(|s| s.free_bytes)
+}
+
 fn query(root: &str, system_root: Option<&str>) -> Drive {
     let root_w = wide(root);
     let root_p = PCWSTR(root_w.as_ptr());

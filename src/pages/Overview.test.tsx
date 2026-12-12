@@ -41,18 +41,21 @@ const plan: RecoveryPlan = {
     notes: [],
   },
   considered: [
-    { source: "npm-cache", name: "npm cache", risk: "safe", eligibleItems: 3, eligibleBytes: 5.6 * GB, note: null },
-    { source: "temp", name: "Temporary files", risk: "safe", eligibleItems: 0, eligibleBytes: 0, note: "Stopped early." },
-    { source: "risky", name: "Risky things", risk: "mediumRisk", eligibleItems: 4, eligibleBytes: 3 * GB, note: null },
+    { source: "npm-cache", name: "npm cache", risk: "safe", rebuildable: true, eligibleItems: 3, eligibleBytes: 5.6 * GB, note: null },
+    { source: "temp", name: "Temporary files", risk: "safe", rebuildable: true, eligibleItems: 0, eligibleBytes: 0, note: "Stopped early." },
+    { source: "risky", name: "Risky things", risk: "mediumRisk", rebuildable: true, eligibleItems: 4, eligibleBytes: 3 * GB, note: null },
   ],
 };
 
 const quarantine: QuarantineContents = {
+  purgePaused: false,
   root: "C:\\q",
   problems: [],
   operations: [
     {
       version: 1,
+      volume: "c:",
+      seal: null,
       operationId: "op",
       provider: "npm-cache",
       user: "u",
@@ -75,6 +78,8 @@ function backend(opts: { history?: DriveHistory[]; historyFails?: boolean } = {}
         return [drive("C:\\", 30, true), drive("D:\\", 360, false)];
       case "drive_trends":
         return [];
+      case "growth_causes":
+        return { state: "needsHistory" };
       case "drive_history":
         if (opts.historyFails) throw { kind: "database", message: "The history could not be read." };
         return opts.history ?? [{ root: "C:\\", points: [point(1, 40), point(5, 35)] }];

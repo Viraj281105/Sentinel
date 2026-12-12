@@ -1,6 +1,6 @@
 # ADR 0002: Allow rebuildable output to be deleted at once
 
-Status: accepted, 2026-12-01 (maintainer's decision). Not implemented. Changes decision 3 of
+Status: accepted, 2026-12-01 (maintainer's decision). Implemented 2026-12-12 in phase 1 (`sentinel-delete`, the typed-word confirmation, measured free space). Changes decision 3 of
 2026-09-30 in `docs/SAFETY_MODEL.md` ("no permanent deletion in v1").
 
 ## Context

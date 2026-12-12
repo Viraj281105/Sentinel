@@ -6,7 +6,13 @@ export type PreviewItem = { path: string, kind: ItemKind,
 /**
  * Space used on disk (allocated bytes) by the item and everything inside it.
  */
-bytes: number, files: number, 
+bytes: number, 
+/**
+ * What removing the item gives back. A file with another name outside the item keeps its
+ * space, and a file with several names inside it is counted once, so this can be less
+ * than `bytes`.
+ */
+freeableBytes: number, files: number, 
 /**
  * Newest modification time found in the item, Unix ms.
  */

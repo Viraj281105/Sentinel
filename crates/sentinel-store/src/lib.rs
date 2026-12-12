@@ -27,6 +27,10 @@ pub enum StoreError {
     FutureSchema { found: i64, known: i64 },
     #[error("database contains unreadable data: {0}")]
     Corrupt(String),
+    #[error(
+        "database was made by an older Sentinel (schema {found}, this build needs {known}); start Sentinel once to update it"
+    )]
+    NeedsUpgrade { found: i64, known: i64 },
 }
 
 pub type Result<T> = std::result::Result<T, StoreError>;
@@ -151,6 +155,31 @@ CREATE TABLE plugins (
     enabled        INTEGER NOT NULL,
     approved_at_ms INTEGER NOT NULL
 ) WITHOUT ROWID;
+",
+    // Package caches the person approved at a non-default location. A path is only a
+    // suggestion until it is approved here, and it is validated again at every use.
+    r"
+CREATE TABLE approved_cache_roots (
+    path           TEXT    PRIMARY KEY,
+    kind           TEXT    NOT NULL,
+    source         TEXT    NOT NULL,
+    approved_at_ms INTEGER NOT NULL
+) WITHOUT ROWID;
+",
+    // What Docker's data was made of at one moment, so a chart can show the gap between the
+    // disk file and what is used inside it. Image names beyond the largest five are not kept.
+    r"
+CREATE TABLE docker_snapshots (
+    id                  INTEGER PRIMARY KEY,
+    at_ms               INTEGER NOT NULL,
+    images_bytes        INTEGER,
+    containers_bytes    INTEGER,
+    volumes_bytes       INTEGER,
+    build_cache_bytes   INTEGER,
+    vhdx_bytes          INTEGER NOT NULL,
+    top_images          TEXT    NOT NULL
+);
+CREATE INDEX docker_snapshots_at ON docker_snapshots(at_ms);
 ",
 ];
 
@@ -316,6 +345,25 @@ impl Store {
             let _ = std::fs::create_dir_all(dir);
         }
         Self::init(Connection::open(path)?)
+    }
+
+    /// Open an existing database read-only, for programs that only look. It never creates the
+    /// file, never migrates, and refuses a database whose schema is not the current one.
+    pub fn open_read_only(path: &Path) -> Result<Self> {
+        let conn = Connection::open_with_flags(
+            path,
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        )?;
+        conn.busy_timeout(std::time::Duration::from_secs(5))?;
+        let known = MIGRATIONS.len() as i64;
+        let found: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+        if found > known {
+            return Err(StoreError::FutureSchema { found, known });
+        }
+        if found < known {
+            return Err(StoreError::NeedsUpgrade { found, known });
+        }
+        Ok(Self { conn })
     }
 
     /// A private, non-persistent database (used when the file cannot be opened).
@@ -942,6 +990,164 @@ impl Store {
         Ok(self
             .conn
             .execute("DELETE FROM plugins WHERE id = ?1", [id])?
+            > 0)
+    }
+}
+
+/// What Docker's disk use was made of at one moment. Sizes are `None` when Docker did not report them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DockerSnapshot {
+    pub at_ms: i64,
+    pub images_bytes: Option<u64>,
+    pub containers_bytes: Option<u64>,
+    pub volumes_bytes: Option<u64>,
+    pub build_cache_bytes: Option<u64>,
+    /// Size of the virtual disk file(s) on the drive.
+    pub vhdx_bytes: u64,
+    /// The largest images by size, as `(name, bytes)`. Never more than [`MAX_TOP_IMAGES`].
+    pub top_images: Vec<(String, u64)>,
+}
+
+/// Image names kept per snapshot.
+pub const MAX_TOP_IMAGES: usize = 5;
+
+/// Snapshots to drop: the newest 24 are always kept, then one per day for 30 days, then one per
+/// week up to a year; older ones go. `rows` are `(id, at_ms)`.
+pub fn docker_snapshots_to_thin(now_ms: i64, rows: &[(i64, i64)]) -> Vec<i64> {
+    let mut sorted: Vec<(i64, i64)> = rows.to_vec();
+    sorted.sort_by_key(|&(_, at)| std::cmp::Reverse(at));
+    let mut drop = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for (rank, (id, at)) in sorted.into_iter().enumerate() {
+        if rank < 24 {
+            continue;
+        }
+        let age = now_ms.saturating_sub(at);
+        if age > 365 * DAY_MS {
+            drop.push(id);
+            continue;
+        }
+        let bucket = if age <= 30 * DAY_MS {
+            (0_i64, at.div_euclid(DAY_MS))
+        } else {
+            (1, at.div_euclid(7 * DAY_MS))
+        };
+        if !seen.insert(bucket) {
+            drop.push(id);
+        }
+    }
+    drop
+}
+
+impl Store {
+    /// Save a snapshot and thin the old ones. Only the largest [`MAX_TOP_IMAGES`] image names are stored.
+    pub fn record_docker_snapshot(&self, s: &DockerSnapshot) -> Result<()> {
+        let mut top = s.top_images.clone();
+        top.sort_by_key(|(_, b)| std::cmp::Reverse(*b));
+        top.truncate(MAX_TOP_IMAGES);
+        let opt = |v: Option<u64>| v.map(|b| i64::try_from(b).unwrap_or(i64::MAX));
+        self.conn.execute(
+            "INSERT INTO docker_snapshots
+               (at_ms, images_bytes, containers_bytes, volumes_bytes, build_cache_bytes, vhdx_bytes, top_images)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![
+                s.at_ms,
+                opt(s.images_bytes),
+                opt(s.containers_bytes),
+                opt(s.volumes_bytes),
+                opt(s.build_cache_bytes),
+                i64::try_from(s.vhdx_bytes).unwrap_or(i64::MAX),
+                serde_json::to_string(&top).unwrap_or_else(|_| "[]".to_owned()),
+            ],
+        )?;
+        let rows: Vec<(i64, i64)> = {
+            let mut stmt = self
+                .conn
+                .prepare("SELECT id, at_ms FROM docker_snapshots")?;
+            stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+                .collect::<rusqlite::Result<_>>()?
+        };
+        for id in docker_snapshots_to_thin(s.at_ms, &rows) {
+            self.conn
+                .execute("DELETE FROM docker_snapshots WHERE id = ?1", [id])?;
+        }
+        Ok(())
+    }
+
+    /// Snapshots taken at or after `since_ms`, oldest first.
+    pub fn docker_history(&self, since_ms: i64) -> Result<Vec<DockerSnapshot>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT at_ms, images_bytes, containers_bytes, volumes_bytes, build_cache_bytes, vhdx_bytes, top_images
+             FROM docker_snapshots WHERE at_ms >= ?1 ORDER BY at_ms",
+        )?;
+        let rows = stmt.query_map([since_ms], |r| {
+            let b = |i| -> rusqlite::Result<Option<u64>> {
+                Ok(r.get::<_, Option<i64>>(i)?
+                    .map(|v| u64::try_from(v).unwrap_or(0)))
+            };
+            let top: String = r.get(6)?;
+            Ok(DockerSnapshot {
+                at_ms: r.get(0)?,
+                images_bytes: b(1)?,
+                containers_bytes: b(2)?,
+                volumes_bytes: b(3)?,
+                build_cache_bytes: b(4)?,
+                vhdx_bytes: u64::try_from(r.get::<_, i64>(5)?).unwrap_or(0),
+                top_images: serde_json::from_str(&top).unwrap_or_default(),
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// When the latest snapshot was taken.
+    pub fn latest_docker_snapshot_ms(&self) -> Result<Option<i64>> {
+        Ok(self
+            .conn
+            .query_row("SELECT MAX(at_ms) FROM docker_snapshots", [], |r| r.get(0))?)
+    }
+}
+
+/// A cache folder the person approved, as stored. `kind` is the tool (`npm`, `yarn`, `pip`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CacheRootRow {
+    pub path: String,
+    pub kind: String,
+    pub source: String,
+    pub approved_at_ms: i64,
+}
+
+impl Store {
+    /// Remember an approved cache folder (idempotent for the same path).
+    pub fn approve_cache_root(&self, row: &CacheRootRow) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO approved_cache_roots (path, kind, source, approved_at_ms)
+             VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(path) DO UPDATE SET kind = ?2, source = ?3, approved_at_ms = ?4",
+            params![row.path, row.kind, row.source, row.approved_at_ms],
+        )?;
+        Ok(())
+    }
+
+    pub fn approved_cache_roots(&self) -> Result<Vec<CacheRootRow>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT path, kind, source, approved_at_ms FROM approved_cache_roots ORDER BY path",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok(CacheRootRow {
+                path: r.get(0)?,
+                kind: r.get(1)?,
+                source: r.get(2)?,
+                approved_at_ms: r.get(3)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Forget an approval. Returns whether it existed.
+    pub fn forget_cache_root(&self, path: &str) -> Result<bool> {
+        Ok(self
+            .conn
+            .execute("DELETE FROM approved_cache_roots WHERE path = ?1", [path])?
             > 0)
     }
 }

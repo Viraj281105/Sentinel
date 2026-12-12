@@ -2,14 +2,13 @@
 
 use std::sync::atomic::AtomicBool;
 
-use sentinel_cleanup::providers::ProjectArtifacts;
-use sentinel_cleanup::{CleanupProvider, Preview, PreviewLimits, ProviderInfo, preview};
+use sentinel_cleanup::{Preview, PreviewLimits, ProviderInfo, preview};
 use sentinel_safety::Policy;
 use serde::Serialize;
 use tauri::State;
 use ts_rs::TS;
 
-use super::error::{CommandError, ErrorKind};
+use super::error::CommandError;
 use crate::db::{Db, now_ms};
 use crate::{AppState, audit};
 
@@ -49,7 +48,11 @@ pub(crate) async fn cleanup_preview(
     let db = state.db.clone();
     let user = state.user.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let preview = run_preview(&crate::plugins::all_providers(&db), &policy, &provider)?;
+        let preview = sentinel_engine::ops::run_preview(
+            &crate::plugins::all_providers(&db),
+            &policy,
+            &provider,
+        )?;
         Ok(recorded(preview, &db, &user))
     })
     .await
@@ -82,13 +85,19 @@ fn recorded(preview: Preview, db: &Db, user: &str) -> PreviewResponse {
 pub(crate) async fn project_cleanup_preview(
     state: State<'_, AppState>,
     projects: Vec<String>,
+    provider: Option<String>,
 ) -> Result<PreviewResponse, CommandError> {
     let paths = super::quarantine::project_paths(&projects)?;
     let (policy, db, user) = (state.policy.clone(), state.db.clone(), state.user.clone());
     tauri::async_runtime::spawn_blocking(move || {
-        let provider = ProjectArtifacts::for_projects(&paths, now_ms());
+        let provider = super::quarantine::project_provider(
+            provider.as_deref(),
+            &paths,
+            now_ms(),
+            crate::prefs::idle_days(&db),
+        )?;
         let preview = preview(
-            &provider,
+            provider.as_ref(),
             &policy,
             now_ms(),
             PreviewLimits::default(),
@@ -100,32 +109,15 @@ pub(crate) async fn project_cleanup_preview(
     .map_err(|e| CommandError::internal("previewing project cleanup", e))?
 }
 
-fn run_preview(
-    all: &[Box<dyn CleanupProvider>],
-    policy: &Policy,
-    id: &str,
-) -> Result<Preview, CommandError> {
-    let p = all.iter().find(|p| p.info().id == id).ok_or_else(|| {
-        CommandError::new(
-            ErrorKind::NotFound,
-            format!("There is no cleanup type called {id}."),
-        )
-    })?;
-    Ok(preview(
-        p.as_ref(),
-        policy,
-        now_ms(),
-        PreviewLimits::default(),
-        &AtomicBool::new(false),
-    ))
-}
-
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
 
     use sentinel_cleanup::providers::UserTemp;
     use sentinel_safety::ProtectedSet;
+
+    use crate::commands::error::ErrorKind;
+    use sentinel_cleanup::CleanupProvider;
 
     use super::*;
 
@@ -136,10 +128,10 @@ mod tests {
         let all: Vec<Box<dyn CleanupProvider>> =
             vec![Box::new(UserTemp::with_root(dir.path().to_path_buf()))];
         let policy = Policy::new(ProtectedSet::new());
-        let p = run_preview(&all, &policy, "user-temp").unwrap();
+        let p = sentinel_engine::ops::run_preview(&all, &policy, "user-temp").unwrap();
         assert!(p.dry_run);
         assert_eq!(p.items.len(), 1);
-        let err = run_preview(&all, &policy, "nope").unwrap_err();
+        let err = sentinel_engine::ops::run_preview(&all, &policy, "nope").unwrap_err();
         assert_eq!(err.kind, ErrorKind::NotFound);
     }
 
@@ -156,8 +148,52 @@ mod tests {
                 "npm-cache",
                 "yarn-cache",
                 "pip-cache",
-                "pnpm-store"
+                "pnpm-store",
+                "cargo-registry",
+                "cargo-git",
+                "go-build",
+                "go-mod",
+                "gradle-caches",
+                "maven-repository",
+                "conda-pkgs",
+                "android-system-images",
+                "huggingface-models",
+                "ollama-models",
+                "uv-cache",
+                "nuget-http",
+                "playwright-browsers",
+                "crash-dumps",
+                "vscode-logs"
             ]
         );
     }
+}
+
+/// Package caches that variables place outside their default folder, and the ones approved.
+#[tauri::command]
+pub(crate) fn cache_roots(
+    state: State<'_, AppState>,
+) -> Result<crate::cache_roots::CacheRoots, CommandError> {
+    crate::cache_roots::view(&state.db, &Policy::for_system())
+}
+
+/// Approve one suggested cache folder. It is validated again every time it is used.
+#[tauri::command]
+pub(crate) fn cache_root_approve(
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<crate::cache_roots::CacheRoots, CommandError> {
+    let policy = Policy::for_system();
+    crate::cache_roots::approve(&state.db, &policy, &path)?;
+    crate::cache_roots::view(&state.db, &policy)
+}
+
+/// Forget an approved cache folder. Nothing in it is touched.
+#[tauri::command]
+pub(crate) fn cache_root_forget(
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<crate::cache_roots::CacheRoots, CommandError> {
+    crate::cache_roots::forget(&state.db, &path)?;
+    crate::cache_roots::view(&state.db, &Policy::for_system())
 }

@@ -1,4 +1,4 @@
-import { Archive, Target } from "lucide-react";
+import { Archive, Target, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { PlanRunResponse } from "../bindings/PlanRunResponse";
 import type { Risk } from "../bindings/Risk";
@@ -6,7 +6,8 @@ import type { RecoveryPlan } from "../bindings/RecoveryPlan";
 import { formatBytes, percent } from "../lib/format";
 import { describeError, ipc } from "../lib/ipc";
 import { RISK, RISK_TONE } from "../lib/risk";
-import { ConfirmMove } from "./ConfirmMove";
+import { ConfirmMove, DELETE_WORD } from "./ConfirmMove";
+import { gainText } from "../lib/gain";
 import { RunResult } from "./PreviewResult";
 import {
   Badge,
@@ -110,22 +111,27 @@ export function RecoveryPlanPanel({ onMoved }: { onMoved: () => void }) {
 
 function PlanView({ r, onMoved }: { r: RecoveryPlan; onMoved: () => void }) {
   const p = r.plan;
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState<"quarantine" | "delete" | null>(null);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
+  // Deleting at once is offered only when every source in the plan is rebuildable output.
+  const canDelete = p.entries.length > 0 && p.entries.every((e) => r.considered.find((c) => c.source === e.source)?.rebuildable);
   const [ran, setRan] = useState<PlanRunResponse | null>(null);
 
   async function move() {
     setRunning(true);
     setRunError(null);
     try {
-      setRan(await ipc.runRecoveryPlan(p.entries.map((e) => ({ source: e.source, path: e.path }))));
+      const items = p.entries.map((e) => ({ source: e.source, path: e.path }));
+      setRan(
+        confirming === "delete" ? await ipc.runRecoveryPlan(items, true, DELETE_WORD) : await ipc.runRecoveryPlan(items),
+      );
       onMoved();
     } catch (e) {
       setRunError(describeError(e));
     } finally {
       setRunning(false);
-      setConfirming(false);
+      setConfirming(null);
     }
   }
 
@@ -134,7 +140,7 @@ function PlanView({ r, onMoved }: { r: RecoveryPlan; onMoved: () => void }) {
       <p className="text-ink-2">
         {p.reachesTarget ? (
           <>
-            This plan frees about{" "}
+            This plan would free about{" "}
             <strong className="mx-0.5 text-3xl font-semibold tracking-[-0.02em] text-ink tabular-nums">
               {formatBytes(p.plannedBytes)}
             </strong>{" "}
@@ -143,7 +149,7 @@ function PlanView({ r, onMoved }: { r: RecoveryPlan; onMoved: () => void }) {
           </>
         ) : (
           <>
-            This plan frees{" "}
+            This plan would free{" "}
             <strong className="mx-0.5 text-3xl font-semibold tracking-[-0.02em] text-ink tabular-nums">
               {formatBytes(p.plannedBytes)}
             </strong>
@@ -185,10 +191,15 @@ function PlanView({ r, onMoved }: { r: RecoveryPlan; onMoved: () => void }) {
         </Rows>
       )}
       {p.entries.length > 0 && !ran && (
-        <div>
-          <Button variant="warn" icon={Archive} onClick={() => setConfirming(true)}>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="warn" icon={Archive} onClick={() => setConfirming("quarantine")}>
             Move {p.entries.length} {p.entries.length === 1 ? "item" : "items"} to quarantine…
           </Button>
+          {canDelete && (
+            <Button variant="warn" icon={Trash2} onClick={() => setConfirming("delete")}>
+              Delete now…
+            </Button>
+          )}
         </div>
       )}
       {runError && <ErrorNote message={runError} />}
@@ -198,10 +209,18 @@ function PlanView({ r, onMoved }: { r: RecoveryPlan; onMoved: () => void }) {
             <div key={part.source} className="space-y-1">
               <p className="text-xs font-medium text-ink-3">{part.sourceName}</p>
               {part.run && <RunResult result={part.run} />}
+              {part.deleted && (
+                <p className="text-sm">
+                  Deleted {part.deleted.deleted.length} {part.deleted.deleted.length === 1 ? "item" : "items"} ({formatBytes(part.deleted.bytesDeleted)}).
+                  {part.deleted.skipped.length > 0 && ` ${part.deleted.skipped.length} left in place.`}
+                </p>
+              )}
               {part.error && <ErrorNote message={`Nothing was moved: ${part.error}`} />}
             </div>
           ))}
-          <Note fine>This plan is now out of date. Make a new one to see what is left.</Note>
+          <Note fine>
+            {gainText(ran.freeGainedBytes)} This plan is now out of date. Make a new one to see what is left.
+          </Note>
         </div>
       )}
       {confirming && (
@@ -209,8 +228,9 @@ function PlanView({ r, onMoved }: { r: RecoveryPlan; onMoved: () => void }) {
           providerName="this plan"
           items={p.entries}
           busy={running}
+          mode={confirming}
           onConfirm={() => void move()}
-          onCancel={() => setConfirming(false)}
+          onCancel={() => setConfirming(null)}
         />
       )}
       <div className="border-t border-line pt-4">

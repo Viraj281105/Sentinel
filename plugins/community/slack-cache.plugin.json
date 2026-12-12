@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "community.slack-cache",
+  "name": "Slack cache",
+  "version": "1.0.0",
+  "author": "Sentinel community",
+  "description": "Browser-engine caches kept by the Slack desktop app.",
+  "capabilities": ["filesystem.read", "filesystem.cleanup"],
+  "cleanup": [
+    {
+      "id": "slack-cache",
+      "name": "Slack cache",
+      "root": { "anchor": "roamingAppData", "path": "Slack" },
+      "children": { "names": ["Cache", "Code Cache", "GPUCache"] },
+      "risk": "lowRisk",
+      "minAgeDays": 7,
+      "description": "Cached pages, compiled script and graphics shaders the Slack desktop app keeps.",
+      "onRemoval": "Slack builds them again the next time it runs, so the first start may be slower. Messages and sign-in are not stored here."
+    }
+  ]
+}

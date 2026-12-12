@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "community.discord-cache",
+  "name": "Discord cache",
+  "version": "1.0.0",
+  "author": "Sentinel community",
+  "description": "Browser-engine caches kept by the Discord desktop app.",
+  "capabilities": ["filesystem.read", "filesystem.cleanup"],
+  "cleanup": [
+    {
+      "id": "discord-cache",
+      "name": "Discord cache",
+      "root": { "anchor": "roamingAppData", "path": "discord" },
+      "children": { "names": ["Cache", "Code Cache", "GPUCache"] },
+      "risk": "lowRisk",
+      "minAgeDays": 7,
+      "description": "Cached images, compiled script and graphics shaders the Discord desktop app keeps.",
+      "onRemoval": "Discord builds them again the next time it runs, so the first start may be slower. Messages and sign-in are not stored here."
+    }
+  ]
+}

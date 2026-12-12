@@ -1,0 +1,15 @@
+[package]
+name = "sentinel-insight"
+description = "Names the developer-level cause of disk growth for Sentinel, from data it already has; no I/O"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+ts-rs = "11"

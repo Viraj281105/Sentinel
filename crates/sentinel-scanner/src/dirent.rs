@@ -176,3 +176,33 @@ mod tests {
         );
     }
 }
+
+/// Which file a path is, and how many names (hard links) it has.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct FileIdentity {
+    pub volume_serial: u32,
+    pub index: u64,
+    pub links: u32,
+}
+
+/// Read a file's volume, index and link count without following a link. Opens for attribute
+/// reads only, so it does not block other programs.
+pub fn file_identity(path: &Path) -> io::Result<FileIdentity> {
+    use windows::Win32::Storage::FileSystem::{
+        BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle,
+    };
+    let file = OpenOptions::new()
+        .access_mode(0x0080) // FILE_READ_ATTRIBUTES
+        .share_mode(FILE_SHARE_ALL)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0 | FILE_FLAG_OPEN_REPARSE_POINT.0)
+        .open(path)?;
+    let mut info = BY_HANDLE_FILE_INFORMATION::default();
+    // SAFETY: the handle is valid for the life of `file`; `info` is a properly sized out value.
+    unsafe { GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &mut info) }
+        .map_err(|e| io::Error::from_raw_os_error(e.code().0 & 0xFFFF))?;
+    Ok(FileIdentity {
+        volume_serial: info.dwVolumeSerialNumber,
+        index: (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow),
+        links: info.nNumberOfLinks,
+    })
+}

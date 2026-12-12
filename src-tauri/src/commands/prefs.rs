@@ -54,3 +54,12 @@ pub(crate) fn set_preferences(
     );
     Ok(wanted)
 }
+
+/// The page tells Rust which theme it chose, so the next start can paint the window in it before
+/// the page has loaded. Only "glass", "light" and "system" are accepted.
+#[tauri::command]
+pub(crate) fn set_theme_hint(state: tauri::State<'_, crate::AppState>, theme: String) {
+    if !crate::palette::remember(&state.db, &theme) {
+        tracing::debug!("ignored an unknown theme hint");
+    }
+}

@@ -27,8 +27,8 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use crate::audit;
-use crate::commands::error::{CommandError, ErrorKind};
 use crate::db::Db;
+use crate::error::{CommandError, ErrorKind};
 
 /// Inspections kept in memory, newest last. More than a person would compare at once.
 const MAX_PENDING: usize = 8;
@@ -121,7 +121,7 @@ pub struct Inspection {
 
 /// Inspections made this session, by fingerprint.
 #[derive(Default)]
-pub(crate) struct Pending(std::sync::Mutex<Vec<(String, Plugin)>>);
+pub struct Pending(std::sync::Mutex<Vec<(String, Plugin)>>);
 
 impl Pending {
     fn lock(&self) -> std::sync::MutexGuard<'_, Vec<(String, Plugin)>> {
@@ -239,7 +239,7 @@ fn dry_run(provider: &DeclarativeProvider, policy: &Policy, now_ms: i64) -> DryR
 }
 
 /// Parse a plugin file and show what it would do. Stores nothing.
-pub(crate) fn inspect(
+pub fn inspect(
     db: &Db,
     pending: &Pending,
     policy: &Policy,
@@ -330,7 +330,7 @@ fn audit_plugin(
 }
 
 /// Approve an inspected plugin. Stores what was inspected, enabled.
-pub(crate) fn install(
+pub fn install(
     db: &Db,
     pending: &Pending,
     anchors: &AnchorPaths,
@@ -375,7 +375,7 @@ pub(crate) fn install(
 }
 
 /// Every stored plugin, with a problem noted for any that no longer verifies.
-pub(crate) fn list(db: &Db, anchors: &AnchorPaths) -> Result<Vec<PluginSummary>, CommandError> {
+pub fn list(db: &Db, anchors: &AnchorPaths) -> Result<Vec<PluginSummary>, CommandError> {
     let rows = db.lock().plugins()?;
     Ok(rows
         .into_iter()
@@ -397,7 +397,7 @@ pub(crate) fn list(db: &Db, anchors: &AnchorPaths) -> Result<Vec<PluginSummary>,
         .collect())
 }
 
-pub(crate) fn set_enabled(
+pub fn set_enabled(
     db: &Db,
     user: &str,
     id: &str,
@@ -428,7 +428,7 @@ pub(crate) fn set_enabled(
     Ok(())
 }
 
-pub(crate) fn remove(db: &Db, user: &str, id: &str, now_ms: i64) -> Result<(), CommandError> {
+pub fn remove(db: &Db, user: &str, id: &str, now_ms: i64) -> Result<(), CommandError> {
     let row = db
         .lock()
         .plugins()?
@@ -454,12 +454,13 @@ pub(crate) fn remove(db: &Db, user: &str, id: &str, now_ms: i64) -> Result<(), C
 }
 
 /// The built-in cleanup types plus those of enabled plugins that still verify.
-pub(crate) fn all_providers(db: &Db) -> Vec<Box<dyn CleanupProvider>> {
+pub fn all_providers(db: &Db) -> Vec<Box<dyn CleanupProvider>> {
     providers_with(db, &AnchorPaths::for_system())
 }
 
-pub(crate) fn providers_with(db: &Db, anchors: &AnchorPaths) -> Vec<Box<dyn CleanupProvider>> {
+pub fn providers_with(db: &Db, anchors: &AnchorPaths) -> Vec<Box<dyn CleanupProvider>> {
     let mut all = providers::builtin();
+    all.extend(crate::cache_roots::providers(db));
     let rows = match db.lock().plugins() {
         Ok(r) => r,
         Err(err) => {
@@ -483,7 +484,7 @@ pub(crate) fn providers_with(db: &Db, anchors: &AnchorPaths) -> Vec<Box<dyn Clea
 }
 
 /// How to show a cleanup type's name where its origin matters.
-pub(crate) fn display_name(info: &ProviderInfo) -> String {
+pub fn display_name(info: &ProviderInfo) -> String {
     match &info.plugin {
         Some(p) => format!("{} (plugin: {} by {})", info.name, p.plugin_name, p.author),
         None => info.name.clone(),
@@ -853,13 +854,14 @@ mod tests {
 
         // The Safe ceiling never includes a plugin's items; they are reported as available
         // at a higher risk.
-        let safe = recovery::build(&f.policy, &plugin_only, &[], now(), 1000, Risk::Safe).unwrap();
+        let safe =
+            recovery::build(&f.policy, &plugin_only, &[], 90, now(), 1000, Risk::Safe).unwrap();
         assert!(safe.plan.entries.is_empty());
         assert_eq!(safe.plan.above_ceiling_items, 1);
 
         // At a low-risk ceiling it is planned, and named as the plugin's.
         let low =
-            recovery::build(&f.policy, &plugin_only, &[], now(), 1000, Risk::LowRisk).unwrap();
+            recovery::build(&f.policy, &plugin_only, &[], 90, now(), 1000, Risk::LowRisk).unwrap();
         assert_eq!(low.plan.entries.len(), 1);
         let e = &low.plan.entries[0];
         assert_eq!(e.source, "plugin:example.acme:shaders");
@@ -872,13 +874,23 @@ mod tests {
 
         // Running it uses the normal quarantine: moved, not deleted, and audited.
         let qdir = tempfile::tempdir().unwrap();
-        let q = Quarantine::at(qdir.path().join("q"));
+        let q =
+            sentinel_quarantine::set::QuarantineSet::single(Quarantine::at(qdir.path().join("q")));
         let approved = [ApprovedItem {
             source: e.source.clone(),
             path: e.path.clone(),
         }];
-        let out = recovery::execute(&q, &f.policy, &f.db, "tester", &plugin_only, &[], &approved)
-            .unwrap();
+        let out = recovery::execute(
+            &q,
+            &f.policy,
+            &f.db,
+            "tester",
+            &plugin_only,
+            &[],
+            &approved,
+            false,
+        )
+        .unwrap();
         let run = out.parts[0]
             .run
             .as_ref()

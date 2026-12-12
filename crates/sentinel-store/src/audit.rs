@@ -35,6 +35,13 @@ pub enum AuditKind {
     /// A plugin was approved, replaced, switched on or off, or removed. The details say
     /// which, and carry the plugin's fingerprint.
     Plugin,
+    /// Rebuildable output removed at once, with no way back.
+    Delete,
+    /// A person ran the steps of a reclaim guide themselves and asked Sentinel to measure the
+    /// result. Sentinel changed nothing.
+    GuidedReclaim,
+    /// The Recycle Bin of one drive was emptied after a typed confirmation.
+    EmptyBin,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

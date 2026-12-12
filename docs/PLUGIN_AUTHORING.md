@@ -76,3 +76,7 @@ A file is at most 64 KB. Unknown fields are an error, so a typo is caught rather
 The easiest check is the Plugins page itself; it reports the first problem it finds, naming the
 field. The same rules are tested in `crates/sentinel-plugins`, and the example above is parsed by
 a test, so it stays valid.
+
+## What the built-in types already cover
+
+Before writing a plugin, check that Sentinel does not already know the tool: npm, Yarn, pip, pnpm, Cargo (registry, Git, incremental), Go, uv, NuGet, Gradle, Maven, conda, Playwright, VS Code logs, crash dumps, Android emulator images, Hugging Face and Ollama models, and project build output. A plugin cannot ask for per-item approval or immediate deletion; those belong to built-in types only.

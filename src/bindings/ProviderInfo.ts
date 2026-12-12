@@ -25,6 +25,17 @@ minAgeDays: number,
  */
 canClean: boolean, 
 /**
+ * The tool that produced these items makes them again, so they may be deleted at once
+ * when the person chooses that for a run (ADR 0002). False unless a built-in cleanup type
+ * says otherwise; plugins are never rebuildable.
+ */
+rebuildable: boolean, 
+/**
+ * Every item must be ticked by the person. The planner never uses these and the window
+ * preselects nothing (models and emulator images: large, and slow to get back).
+ */
+perItemApproval: boolean, 
+/**
  * Why an analysis-only provider cannot clean, or other context worth showing.
  */
 note: string | null, 

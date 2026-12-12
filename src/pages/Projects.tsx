@@ -21,6 +21,7 @@ import type { Project } from "../bindings/Project";
 import type { ProjectSearch } from "../bindings/ProjectSearch";
 import { JvmCaches } from "../components/JvmCaches";
 import { ProjectCleanup } from "../components/ProjectCleanup";
+import { WorktreesPanel } from "../components/WorktreesPanel";
 import { RuntimeInventory } from "../components/RuntimeInventory";
 import {
   Badge,
@@ -44,11 +45,11 @@ import {
 import { cx } from "../lib/cx";
 import { countOf, formatAge, formatBytes, formatDateTime, percent } from "../lib/format";
 import { describeError, ipc } from "../lib/ipc";
+import { useCommand } from "../lib/useCommand";
 import { RUNTIME_NAMES } from "../lib/runtimes";
 
-/** A project counts as inactive when nothing in it changed for this long. */
-export const INACTIVE_DAYS = 90;
-const INACTIVE_MS = INACTIVE_DAYS * 86_400_000;
+/** The idle period used until the saved preference is read. */
+const DEFAULT_IDLE_DAYS = 90;
 
 const ECOSYSTEM: Record<Ecosystem, string> = {
   node: "Node.js",
@@ -90,15 +91,16 @@ const ARTIFACT: Record<ArtifactKind, string> = {
 };
 
 const rebuildable = (p: Project) => p.artifacts.reduce((s, a) => s + (a.bytes ?? 0), 0);
-const isInactive = (p: Project, now: number) => p.lastActivityMs !== null && now - p.lastActivityMs > INACTIVE_MS;
+const isInactive = (p: Project, now: number, idleDays: number) =>
+  p.lastActivityMs !== null && now - p.lastActivityMs > idleDays * 86_400_000;
 const leaf = (path: string) => path.split("\\").filter(Boolean).pop() ?? path;
 
 type Sort = "rebuildable" | "activity" | "name";
 
 /** `largest` is the biggest rebuildable size in the list; the bar is drawn relative to it. */
-function ProjectRow({ p, now, largest }: { p: Project; now: number; largest: number }) {
+function ProjectRow({ p, now, largest, idleDays }: { p: Project; now: number; largest: number; idleDays: number }) {
   const [open, setOpen] = useState(false);
-  const inactive = isInactive(p, now);
+  const inactive = isInactive(p, now, idleDays);
   const rb = rebuildable(p);
   const Chevron = open ? ChevronDown : ChevronRight;
   return (
@@ -244,7 +246,9 @@ export function Projects() {
 
   const totalRebuildable = projects.reduce((s, p) => s + rebuildable(p), 0);
   const largestRebuildable = projects.reduce((max, p) => Math.max(max, rebuildable(p)), 0);
-  const inactive = projects.filter((p) => isInactive(p, now));
+  const prefsState = useCommand(ipc.preferences);
+  const idleDays = prefsState.status === "ok" ? prefsState.data.idleDays : DEFAULT_IDLE_DAYS;
+  const inactive = projects.filter((p) => isInactive(p, now, idleDays));
   const inactiveRebuildable = inactive.reduce((s, p) => s + rebuildable(p), 0);
 
   const foldersPanel = (
@@ -310,7 +314,7 @@ export function Projects() {
         <StatTile
           icon={Moon}
           tone={inactiveRebuildable > 0 ? "warn" : "neutral"}
-          label={`Idle over ${INACTIVE_DAYS} days`}
+          label={`Idle over ${idleDays} days`}
           value={formatBytes(inactiveRebuildable)}
           hint={countOf(inactive.length, "project")}
         />
@@ -343,8 +347,17 @@ export function Projects() {
                   <ProjectCleanup
                     projects={inactive.filter((p) => rebuildable(p) > 0).map((p) => p.path)}
                     bytes={inactiveRebuildable}
+                    idleDays={idleDays}
                   />
                 )}
+                {projects.some((p) => p.ecosystems.includes("rust")) && (
+                  <ProjectCleanup
+                    provider="cargo-incremental"
+                    projects={projects.filter((p) => p.ecosystems.includes("rust")).map((p) => p.path)}
+                    idleDays={idleDays}
+                  />
+                )}
+                {projects.some((p) => p.git) && <WorktreesPanel />}
                 {projects.length === 0 ? (
                   foldersPanel
                 ) : (
@@ -364,7 +377,7 @@ export function Projects() {
                   >
                     <Rows>
                       {projects.map((p) => (
-                        <ProjectRow key={p.path} p={p} now={now} largest={largestRebuildable} />
+                        <ProjectRow key={p.path} p={p} now={now} largest={largestRebuildable} idleDays={idleDays} />
                       ))}
                     </Rows>
                   </Panel>

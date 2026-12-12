@@ -4,7 +4,11 @@ import type { Risk } from "./Risk";
 /**
  * What one source offered, so a person can see what the plan was drawn from.
  */
-export type Considered = { source: string, name: string, risk: Risk, eligibleItems: number, eligibleBytes: number, 
+export type Considered = { source: string, name: string, risk: Risk, 
+/**
+ * Items from this source may be deleted at once (rebuildable output).
+ */
+rebuildable: boolean, eligibleItems: number, eligibleBytes: number, 
 /**
  * Why this source may be incomplete or offers nothing.
  */

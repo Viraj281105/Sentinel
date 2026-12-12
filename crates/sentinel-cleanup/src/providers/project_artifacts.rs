@@ -24,6 +24,7 @@ pub const INACTIVE_DAYS: u32 = 90;
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 
 pub struct ProjectArtifacts {
+    idle_days: u32,
     roots: Vec<PathBuf>,
     /// Lower-cased canonical project path -> lower-cased artifact folder names.
     candidates: HashMap<String, HashSet<String>>,
@@ -35,9 +36,17 @@ fn key(p: &Path) -> String {
 }
 
 impl ProjectArtifacts {
-    /// Re-inspect `projects` now and keep only inactive ones' untracked artifacts.
+    /// Re-inspect `projects` now and keep only inactive ones' untracked artifacts, using the
+    /// default idle period of [`INACTIVE_DAYS`].
     pub fn for_projects(projects: &[PathBuf], now_ms: i64) -> Self {
+        Self::for_projects_idle(projects, now_ms, INACTIVE_DAYS)
+    }
+
+    /// Like [`Self::for_projects`] with the idle period the person chose, in days (at least 1).
+    pub fn for_projects_idle(projects: &[PathBuf], now_ms: i64, idle_days: u32) -> Self {
+        let idle_days = idle_days.max(1);
         let mut s = Self {
+            idle_days,
             roots: Vec::new(),
             candidates: HashMap::new(),
             exclusions: Vec::new(),
@@ -61,14 +70,14 @@ impl ProjectArtifacts {
                 continue;
             };
             match project.last_activity_ms {
-                Some(t) if now_ms - t >= i64::from(INACTIVE_DAYS) * DAY_MS => {}
+                Some(t) if now_ms - t >= i64::from(idle_days) * DAY_MS => {}
                 Some(t) => {
                     let days = (now_ms - t).max(0) / DAY_MS;
                     exclude(
                         &dir,
                         format!(
                             "the project changed {days} days ago; only projects unchanged for \
-                             {INACTIVE_DAYS} days are cleaned"
+                             {idle_days} days are cleaned"
                         ),
                         false,
                     );
@@ -119,21 +128,25 @@ impl CleanupProvider for ProjectArtifacts {
             name: "Rebuildable folders in inactive projects".into(),
             category: Category::DeveloperDependencies,
             risk: RiskLevel::MediumRisk.into(),
-            description: "node_modules, Python virtual environments and build output inside \
-                          projects nothing has changed in for 90 days."
-                .into(),
+            description: format!(
+                "node_modules, Python virtual environments and build output inside projects \
+                 nothing has changed in for {} days (the idle period you chose).",
+                self.idle_days
+            ),
             on_removal: "The project needs a reinstall or rebuild before it runs again \
                          (npm install, recreate the virtual environment, cargo build, and so \
                          on). Your source code is never touched."
                 .into(),
-            min_age_days: INACTIVE_DAYS,
+            min_age_days: self.idle_days,
             can_clean: true,
-            note: Some(
-                "Folders Git tracks are never touched, and projects changed in the last 90 \
-                 days are skipped."
-                    .into(),
-            ),
+            note: Some(format!(
+                "Folders Git tracks are never touched, and projects changed in the last {} \
+                 days are skipped.",
+                self.idle_days
+            )),
             plugin: None,
+            rebuildable: true,
+            per_item_approval: false,
         }
     }
 

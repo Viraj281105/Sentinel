@@ -196,7 +196,7 @@ What the workflow does, and refuses:
 | Job | Does | Fails when |
 |---|---|---|
 | verify | runs the release scripts' tests | the tag is not a release tag, any version file differs, CHANGELOG has no section for it, the commit is not on `main`, or CI has no successful run on the commit |
-| windows | builds from scratch (no cache): installer, portable zip (`Sentinel.exe` with LICENSE, NOTICE, TRADEMARKS.md), CycloneDX SBOMs for the Rust and npm dependencies, build-provenance attestations for the installer and zip, and winget manifests | the build fails |
+| windows | builds from scratch (no cache): installer, portable zip (`Sentinel.exe` and the `sentinel.exe` command, with LICENSE, NOTICE, TRADEMARKS.md), CycloneDX SBOMs for the Rust and npm dependencies, build-provenance attestations for the installer and zip, and winget manifests | the build fails |
 | crates | `cargo publish --dry-run` for `sentinel-safety` and `sentinel-query` | either would not package |
 | publish-crates | publishes both crates | runs only if the repository variable `PUBLISH_TO_CRATES` is `true`, in the `crates` environment |
 | github-release | creates the release with every file, `SHA256SUMS` and the notes | runs in the `release` environment |
