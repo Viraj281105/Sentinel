@@ -14,4 +14,4 @@ workspace = true
 sentinel-safety = { path = "../sentinel-safety" }
 sentinel-scanner = { path = "../sentinel-scanner" }
 serde = { version = "1", features = ["derive"] }
-ts-rs = "11"
+ts-rs = "12"

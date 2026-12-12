@@ -13,7 +13,7 @@ workspace = true
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 tracing = "0.1"
-ts-rs = "11"
+ts-rs = "12"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.55"
