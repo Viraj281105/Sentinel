@@ -13,8 +13,8 @@ use std::path::Path;
 use windows::Win32::Foundation::{CloseHandle, HANDLE, HLOCAL, LocalFree};
 use windows::Win32::Security::Authorization::{
     ConvertSecurityDescriptorToStringSecurityDescriptorW, ConvertSidToStringSidW,
-    ConvertStringSecurityDescriptorToSecurityDescriptorW, GetNamedSecurityInfoW, SDDL_REVISION_1,
-    SE_FILE_OBJECT,
+    ConvertStringSecurityDescriptorToSecurityDescriptorW, ConvertStringSidToSidW,
+    GetNamedSecurityInfoW, SDDL_REVISION_1, SE_FILE_OBJECT,
 };
 use windows::Win32::Security::{
     ACL, DACL_SECURITY_INFORMATION, GetTokenInformation, OWNER_SECURITY_INFORMATION,
@@ -44,6 +44,20 @@ fn sid_text(sid: PSID) -> io::Result<String> {
         unsafe { out.to_string() }.map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e));
     // SAFETY: the string was allocated by the call above and is no longer used.
     unsafe { LocalFree(Some(HLOCAL(out.0.cast()))) };
+    text
+}
+
+/// Windows writes some well-known accounts as two-letter aliases in SDDL, for example `LA` for this
+/// computer's built-in Administrator. Ask Windows which SID an alias stands for, so a person who
+/// runs as that account is recognised as themselves instead of as someone else.
+pub fn resolve_alias(alias: &str) -> Option<String> {
+    let w = wide(std::ffi::OsStr::new(alias));
+    let mut sid = PSID::default();
+    // SAFETY: `w` is NUL-terminated; on success `sid` is LocalAlloc'd and freed below.
+    unsafe { ConvertStringSidToSidW(PCWSTR(w.as_ptr()), &mut sid) }.ok()?;
+    let text = sid_text(sid).ok();
+    // SAFETY: allocated by the call above and no longer used.
+    unsafe { LocalFree(Some(HLOCAL(sid.0))) };
     text
 }
 
@@ -210,11 +224,13 @@ pub fn check_sddl(sddl: &str, me: &str) -> Result<(), AclProblem> {
             continue;
         }
         let who = match parts[5] {
-            "SY" => SYSTEM,
-            "BA" => ADMINISTRATORS,
-            "OW" => me,
-            other => other,
+            "SY" => SYSTEM.to_owned(),
+            "BA" => ADMINISTRATORS.to_owned(),
+            "OW" => me.to_owned(),
+            other if other.starts_with("S-") => other.to_owned(),
+            other => resolve_alias(other).unwrap_or_else(|| other.to_owned()),
         };
+        let who = who.as_str();
         if who != me && who != SYSTEM && who != ADMINISTRATORS {
             return Err(AclProblem::ExtraAccess(parts[5].to_owned()));
         }
@@ -259,6 +275,21 @@ mod tests {
             let s = format!("D:P(A;OICI;FA;;;{ME})({kind};OICI;FA;;;BU)");
             assert!(check_sddl(&s, ME).is_err(), "{kind}");
         }
+    }
+
+    #[test]
+    fn the_built_in_administrator_alias_is_recognised_as_that_account() {
+        // CI runs as this account, and Windows writes its SID as `LA`.
+        let Some(la) = resolve_alias("LA") else {
+            return;
+        };
+        assert!(la.ends_with("-500"), "{la}");
+        let s = "D:P(A;OICI;FA;;;LA)(A;OICI;FA;;;SY)";
+        assert!(check_sddl(s, &la).is_ok());
+        assert!(
+            check_sddl(&s, ME).is_err(),
+            "someone else's account is not the built-in one"
+        );
     }
 
     #[test]
