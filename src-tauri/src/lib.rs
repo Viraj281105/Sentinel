@@ -257,6 +257,7 @@ pub fn run() {
             commands::history::growth_causes,
             commands::projects::stale_git_worktrees,
             commands::containers::reclaim_guide,
+            commands::containers::docker_history,
             commands::containers::reclaim_remeasure,
             commands::query::query_saved_analysis,
             commands::plugins::plugins_list,

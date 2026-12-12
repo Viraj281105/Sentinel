@@ -29,6 +29,7 @@ import type { PreviewResponse } from "../bindings/PreviewResponse";
 import type { RepoWorktrees } from "../bindings/RepoWorktrees";
 import type { ReclaimGuide } from "../bindings/ReclaimGuide";
 import type { RemeasureResult } from "../bindings/RemeasureResult";
+import type { DockerPoint } from "../bindings/DockerPoint";
 import type { ProjectSearch } from "../bindings/ProjectSearch";
 import type { ProtectedLocation } from "../bindings/ProtectedLocation";
 import type { ProviderInfo } from "../bindings/ProviderInfo";
@@ -85,6 +86,7 @@ export const ipc = {
   reclaimGuide: () => invoke<ReclaimGuide>("reclaim_guide"),
   reclaimRemeasure: (beforeBytes: number, stepsRan: string[]) =>
     invoke<RemeasureResult>("reclaim_remeasure", { beforeBytes, stepsRan }),
+  dockerHistory: (days: number) => invoke<DockerPoint[]>("docker_history", { days }),
   findProjects: (root: string) => invoke<ProjectSearch>("find_projects", { root }),
   removeProjectSearch: (root: string) => invoke<boolean>("remove_project_search", { root }),
   jvmCaches: () => invoke<JvmAnalysis>("jvm_caches"),

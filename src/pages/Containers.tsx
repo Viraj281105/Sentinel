@@ -1,5 +1,6 @@
-import { Box, Container, Database, Eye, HardDriveDownload, Layers, SquareTerminal } from "lucide-react";
+import { Box, Container, Database, Eye, HardDriveDownload, History, Layers, SquareTerminal } from "lucide-react";
 import { useState } from "react";
+import { DockerHistory } from "../components/DockerHistory";
 import { ReclaimGuide } from "../components/ReclaimGuide";
 import type { DockerOverview } from "../bindings/DockerOverview";
 import type { PruneCategory } from "../bindings/PruneCategory";
@@ -367,6 +368,7 @@ export function Containers() {
                       : []),
                   ]
                 : []),
+              { id: "history", label: "History", icon: History, render: () => <DockerHistory /> },
               { id: "reclaim", label: "Get the space back", icon: HardDriveDownload, render: () => <ReclaimGuide /> },
               { id: "wsl", label: "WSL", icon: SquareTerminal, badge: state.wsl.distros.length, render: () => <WslPanel w={state.wsl} /> },
             ]}

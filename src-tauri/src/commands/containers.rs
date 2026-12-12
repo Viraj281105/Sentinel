@@ -6,10 +6,130 @@ use sentinel_containers::{DockerOverview, WslInventory, inspect_docker, inspect_
 use super::error::CommandError;
 
 #[tauri::command]
-pub(crate) async fn docker_overview() -> Result<DockerOverview, CommandError> {
-    tauri::async_runtime::spawn_blocking(inspect_docker)
+pub(crate) async fn docker_overview(
+    state: tauri::State<'_, crate::AppState>,
+) -> Result<DockerOverview, CommandError> {
+    let overview = tauri::async_runtime::spawn_blocking(inspect_docker)
         .await
-        .map_err(|e| CommandError::internal("inspecting Docker", e))
+        .map_err(|e| CommandError::internal("inspecting Docker", e))?;
+    // A running engine is worth a history point, at most one an hour. Best effort: a failure
+    // here never hides what Docker reported.
+    if overview.state == sentinel_containers::DockerState::Running {
+        let now = crate::db::now_ms();
+        let last = state.db.lock().latest_docker_snapshot_ms().ok().flatten();
+        if due_for_snapshot(last, now) {
+            let wsl = tauri::async_runtime::spawn_blocking(inspect_wsl).await.ok();
+            let vhdx = wsl.map_or(0, |w| docker_disk_bytes(&w));
+            if let Err(err) = state
+                .db
+                .lock()
+                .record_docker_snapshot(&snapshot_from(&overview, vhdx, now))
+            {
+                tracing::warn!(error = %err, "could not save the Docker history point");
+            }
+        }
+    }
+    Ok(overview)
+}
+
+/// What Docker used over time: the pieces it reported and the size of its disk file.
+#[derive(Debug, Clone, serde::Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct DockerPoint {
+    #[ts(type = "number")]
+    pub at_ms: i64,
+    #[ts(type = "number | null")]
+    pub images_bytes: Option<u64>,
+    #[ts(type = "number | null")]
+    pub containers_bytes: Option<u64>,
+    #[ts(type = "number | null")]
+    pub volumes_bytes: Option<u64>,
+    #[ts(type = "number | null")]
+    pub build_cache_bytes: Option<u64>,
+    /// Size of the disk file on the drive.
+    #[ts(type = "number")]
+    pub disk_bytes: u64,
+    /// The largest images at the time, name and size.
+    pub top_images: Vec<TopImage>,
+}
+
+#[derive(Debug, Clone, serde::Serialize, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct TopImage {
+    pub name: String,
+    #[ts(type = "number")]
+    pub bytes: u64,
+}
+
+/// Docker's use over the last `days` days (at most a year), oldest first.
+#[tauri::command]
+pub(crate) fn docker_history(
+    state: tauri::State<'_, crate::AppState>,
+    days: u32,
+) -> Result<Vec<DockerPoint>, CommandError> {
+    let since = crate::db::now_ms() - i64::from(days.clamp(1, 365)) * 86_400_000;
+    Ok(state
+        .db
+        .lock()
+        .docker_history(since)?
+        .into_iter()
+        .map(|s| DockerPoint {
+            at_ms: s.at_ms,
+            images_bytes: s.images_bytes,
+            containers_bytes: s.containers_bytes,
+            volumes_bytes: s.volumes_bytes,
+            build_cache_bytes: s.build_cache_bytes,
+            disk_bytes: s.vhdx_bytes,
+            top_images: s
+                .top_images
+                .into_iter()
+                .map(|(name, bytes)| TopImage { name, bytes })
+                .collect(),
+        })
+        .collect())
+}
+
+const SNAPSHOT_EVERY_MS: i64 = 3_600_000;
+
+/// One history point per hour at most; a clock that moved back does not block for ever.
+pub(crate) fn due_for_snapshot(last_ms: Option<i64>, now_ms: i64) -> bool {
+    last_ms.is_none_or(|l| l > now_ms || now_ms - l >= SNAPSHOT_EVERY_MS)
+}
+
+fn docker_disk_bytes(w: &WslInventory) -> u64 {
+    w.distros
+        .iter()
+        .filter(|d| d.docker_desktop)
+        .map(|d| d.disk_bytes)
+        .sum()
+}
+
+pub(crate) fn snapshot_from(
+    o: &DockerOverview,
+    vhdx_bytes: u64,
+    at_ms: i64,
+) -> sentinel_store::DockerSnapshot {
+    let size = |kind: &str| {
+        o.usage
+            .iter()
+            .find(|r| r.kind == kind)
+            .and_then(|r| r.size_bytes)
+    };
+    sentinel_store::DockerSnapshot {
+        at_ms,
+        images_bytes: size("Images"),
+        containers_bytes: size("Containers"),
+        volumes_bytes: size("Local Volumes"),
+        build_cache_bytes: size("Build Cache"),
+        vhdx_bytes,
+        top_images: o
+            .images
+            .iter()
+            .filter_map(|i| Some((format!("{}:{}", i.repository, i.tag), i.size_bytes?)))
+            .collect(),
+    }
 }
 
 #[tauri::command]
@@ -120,6 +240,17 @@ mod tests {
     #![allow(clippy::unwrap_used)]
 
     use super::*;
+
+    #[test]
+    fn a_history_point_is_due_once_an_hour_and_survives_a_clock_that_went_back() {
+        assert!(due_for_snapshot(None, 10));
+        assert!(!due_for_snapshot(Some(1_000), 1_000 + 59 * 60_000));
+        assert!(due_for_snapshot(Some(1_000), 1_000 + 60 * 60_000));
+        assert!(
+            due_for_snapshot(Some(9_000_000), 1_000),
+            "last point is in the future"
+        );
+    }
 
     #[test]
     fn remeasure_reports_zero_plainly_and_never_negative() {

@@ -21,6 +21,10 @@ release's notes from its own section below, so write the section before tagging.
 - **Alert settings**: choose the free-space level (5 to 25 percent) and an optional "filling quickly" warning for a drive that would be full within three days at its last-24-hours rate.
 - **Scheduled refresh** (off by default): update the saved analysis daily or weekly while Sentinel runs, at background priority, never during another analysis and not for a day after you cancel one.
 
+- **Tool caches** (Cargo, Go, uv, NuGet, Playwright, crash dumps, VS Code logs) are listed with their size and the tool's own command to clear them. They stay analysis-only until each is measured on a real machine.
+- **Old Git worktrees**: lists linked worktrees that are clean, whose work is merged or on a remote, and untouched for your idle period, with the removal command to run yourself.
+- **Get the space back** (Containers): ordered, quoted steps to return Docker and WSL disk space to your drive, a check that measures the real gain afterwards, and a history of what Docker uses. Sentinel runs none of the steps.
+
 ### Changed
 - Sizes that include hard links now count shared data once, and zero if another name outside the item keeps it.
 - Wording no longer promises that moving frees space: it frees none until deleted.

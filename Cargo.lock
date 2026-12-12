@@ -2801,6 +2801,7 @@ dependencies = [
  "sentinel-containers",
  "sentinel-delete",
  "sentinel-devenv",
+ "sentinel-insight",
  "sentinel-inventory",
  "sentinel-plugins",
  "sentinel-quarantine",
