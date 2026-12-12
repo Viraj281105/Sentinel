@@ -66,3 +66,19 @@ Read-only run of `cargo run -p sentinel-cleanup --example preview` on the develo
 So no row could be flipped to cleanable here: the regeneration check (run the tool again and see
 the cache refill) needs a machine that uses the tool. This is deliberate. A row is flipped in a
 later change by setting `can_clean: true` and recording its numbers here.
+
+## Archify code analysis (2026-12-12, Rust adapter, 102 files)
+
+Run with `ARCHIFY_UPDATE_CHECK_DISABLED=1`; the full workbench is in `docs/analysis/` (git-ignored, 16 MB).
+Result: 32 findings, 0 errors, 5 warnings, 27 info. No import cycles. The TypeScript side
+(480 files) was not analysed by this run, and 884 references were unresolved ("unknown"), so
+the module graph is a lower bound.
+
+Left open on purpose (maintenance signals, not defects):
+
+- `query::run` in `src-tauri/src/query.rs` — cyclomatic complexity 34 (217 lines). Candidate to split by clause.
+- `recognize` in `crates/sentinel-devenv/src/lib.rs` — complexity 32 (216 lines). Table-driven rewrite is possible.
+- `sentinel-scanner` is depended on by 9 of 17 modules (53%). Expected for the core crate; not split.
+
+Nothing in this run was changed in code. The `sentinel-cli` crate does not depend on `src-tauri`, so the
+planned engine extraction (phase 6, task 1) is still open and is the main structural debt.
