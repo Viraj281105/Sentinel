@@ -2853,6 +2853,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "sentinel-cli"
+version = "0.1.0-beta.1"
+dependencies = [
+ "rusqlite",
+ "sentinel-cleanup",
+ "sentinel-safety",
+ "sentinel-store",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "sentinel-containers"
 version = "0.1.0-beta.1"
 dependencies = [

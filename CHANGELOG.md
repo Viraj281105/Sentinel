@@ -25,6 +25,10 @@ release's notes from its own section below, so write the section before tagging.
 - **Old Git worktrees**: lists linked worktrees that are clean, whose work is merged or on a remote, and untouched for your idle period, with the removal command to run yourself.
 - **Get the space back** (Containers): ordered, quoted steps to return Docker and WSL disk space to your drive, a check that measures the real gain afterwards, and a history of what Docker uses. Sentinel runs none of the steps.
 
+- **`sentinel` command (read-only)**: version, audit verify, report (with --redact and --json) and preview, with fixed exit codes. It changes nothing; cleaning from the command line is not available yet.
+- **Names the program** that has an item open when it cannot be moved or deleted, using the Windows Restart Manager.
+- **Community plugins**: two example plugins (Slack and Discord caches) with a validation test.
+
 ### Changed
 - Sizes that include hard links now count shared data once, and zero if another name outside the item keeps it.
 - Wording no longer promises that moving frees space: it frees none until deleted.

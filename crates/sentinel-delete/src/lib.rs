@@ -186,7 +186,14 @@ fn delete_one(
     // another program; the handle is released before removal.
     match target.open_verified(policy) {
         Ok(handle) => drop(handle),
-        Err(e) => return Err(format!("it is in use or changed: {e}")),
+        Err(e) => {
+            let by = sentinel_quarantine::holders::holders(target.path());
+            return Err(if by.is_empty() {
+                format!("it is in use or changed: {e}")
+            } else {
+                format!("it is in use by {}", by.join(", "))
+            });
+        }
     }
     let removed = match item.kind {
         ItemKind::Folder => fs::remove_dir_all(target.path()),

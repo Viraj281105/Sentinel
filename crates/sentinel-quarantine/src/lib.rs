@@ -21,6 +21,7 @@
 //! refused until a per-volume location with an owner-only ACL is designed.
 
 pub mod acl;
+pub mod holders;
 mod rename;
 pub mod seal;
 pub mod set;
@@ -583,7 +584,7 @@ impl Quarantine {
         let handle = match target.open_verified(policy) {
             Ok(h) => h,
             Err(SafetyError::Io { source, .. }) if is_in_use(&source) => {
-                return skip("it is in use by another program");
+                return skip(&holders::in_use_reason(target.path()));
             }
             Err(SafetyError::PermissionDenied(_)) => {
                 return skip("it is in use or not accessible");
@@ -593,7 +594,7 @@ impl Quarantine {
         let dest = op_dir.join(index.to_string());
         match rename_by_handle(&handle, &dest) {
             Ok(()) => EntryStatus::Quarantined,
-            Err(e) if is_in_use(&e) => skip("it is in use by another program"),
+            Err(e) if is_in_use(&e) => skip(&holders::in_use_reason(target.path())),
             Err(e) => EntryStatus::Failed {
                 reason: e.to_string(),
             },
