@@ -286,13 +286,13 @@ impl Quarantine {
         let text = fs::read_to_string(&path).map_err(io_err(&path))?;
         let mut m: Manifest = serde_json::from_str(&text)
             .map_err(|e| QuarantineError::BadManifest(format!("{}: {e}", path.display())))?;
-        if let Some(key) = &self.seal_key {
-            if !seal::verify(key, &m) {
-                return Err(QuarantineError::BadManifest(format!(
-                    "{} does not match its seal, so it was not used",
-                    path.display()
-                )));
-            }
+        if let Some(key) = &self.seal_key
+            && !seal::verify(key, &m)
+        {
+            return Err(QuarantineError::BadManifest(format!(
+                "{} does not match its seal, so it was not used",
+                path.display()
+            )));
         }
         if m.version != MANIFEST_VERSION {
             return Err(QuarantineError::BadManifest(format!(
@@ -903,6 +903,14 @@ fn remove_without_following(path: &Path) -> io::Result<()> {
     }
 }
 
+/// A clock reading is trusted for deleting expired items only if it has not gone back by more
+/// than a day since the app last saw the time. A clock set far ahead would expire everything;
+/// one set back would only delay, so only the first is guarded: `last_seen_ms` is the latest time
+/// recorded, and a reading more than a day *behind* it means the clock cannot be relied on.
+pub fn clock_is_plausible(now_ms: i64, last_seen_ms: i64) -> bool {
+    now_ms >= last_seen_ms - 24 * 60 * 60 * 1000
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -936,12 +944,4 @@ mod tests {
                 .is_err()
         );
     }
-}
-
-/// A clock reading is trusted for deleting expired items only if it has not gone back by more
-/// than a day since the app last saw the time. A clock set far ahead would expire everything;
-/// one set back would only delay, so only the first is guarded: `last_seen_ms` is the latest time
-/// recorded, and a reading more than a day *behind* it means the clock cannot be relied on.
-pub fn clock_is_plausible(now_ms: i64, last_seen_ms: i64) -> bool {
-    now_ms >= last_seen_ms - 24 * 60 * 60 * 1000
 }

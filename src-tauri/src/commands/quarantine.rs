@@ -276,7 +276,7 @@ pub(crate) fn quarantine_contents(
             Err(e) => problems.push(format!("{}: {e}", q.root().display())),
         }
     }
-    operations.sort_by(|a, b| b.created_at_ms.cmp(&a.created_at_ms));
+    operations.sort_by_key(|m| std::cmp::Reverse(m.created_at_ms));
     let root = set
         .profile()
         .map(|q| q.root().display().to_string())
@@ -349,7 +349,7 @@ pub(crate) async fn quarantine_purge(
     operation_id: String,
     confirmation: String,
 ) -> Result<PurgeResponse, CommandError> {
-    super::delete::check_request(&[operation_id.clone()], &confirmation)?;
+    super::delete::check_request(std::slice::from_ref(&operation_id), &confirmation)?;
     let set = quarantine(&state)?;
     let (db, user) = (state.db.clone(), state.user.clone());
     tauri::async_runtime::spawn_blocking(move || {
@@ -453,6 +453,27 @@ pub(crate) fn purge_expired_in_background(set: QuarantineSet, db: Db, user: Stri
     }
 }
 
+/// Build one of the project-based cleanup types for `paths`, re-inspecting them now.
+pub(crate) fn project_provider(
+    id: Option<&str>,
+    paths: &[std::path::PathBuf],
+    now_ms: i64,
+    idle_days: u32,
+) -> Result<Box<dyn CleanupProvider>, CommandError> {
+    match id.unwrap_or("project-artifacts") {
+        "project-artifacts" => Ok(Box::new(ProjectArtifacts::for_projects_idle(
+            paths, now_ms, idle_days,
+        ))),
+        "cargo-incremental" => Ok(Box::new(
+            sentinel_cleanup::providers::CargoIncremental::for_projects(paths, idle_days),
+        )),
+        other => Err(CommandError::new(
+            ErrorKind::NotFound,
+            format!("There is no project cleanup type called {other}."),
+        )),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
@@ -544,26 +565,5 @@ mod tests {
         assert_eq!(recs[1].outcome, sentinel_store::Outcome::Started);
         assert_eq!(recs[0].outcome, sentinel_store::Outcome::NoChanges);
         assert_eq!(recs[0].user, "tester");
-    }
-}
-
-/// Build one of the project-based cleanup types for `paths`, re-inspecting them now.
-pub(crate) fn project_provider(
-    id: Option<&str>,
-    paths: &[std::path::PathBuf],
-    now_ms: i64,
-    idle_days: u32,
-) -> Result<Box<dyn CleanupProvider>, CommandError> {
-    match id.unwrap_or("project-artifacts") {
-        "project-artifacts" => Ok(Box::new(ProjectArtifacts::for_projects_idle(
-            paths, now_ms, idle_days,
-        ))),
-        "cargo-incremental" => Ok(Box::new(
-            sentinel_cleanup::providers::CargoIncremental::for_projects(paths, idle_days),
-        )),
-        other => Err(CommandError::new(
-            ErrorKind::NotFound,
-            format!("There is no project cleanup type called {other}."),
-        )),
     }
 }

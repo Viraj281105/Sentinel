@@ -154,14 +154,14 @@ impl Measure {
         if allocated == 0 {
             return;
         }
-        if let Ok(id) = sentinel_scanner::dirent::file_identity(path) {
-            if id.links > 1 {
-                let e = self
-                    .shared
-                    .entry((id.volume_serial, id.index))
-                    .or_insert((allocated, id.links, 0));
-                e.2 += 1;
-            }
+        if let Ok(id) = sentinel_scanner::dirent::file_identity(path)
+            && id.links > 1
+        {
+            let e = self
+                .shared
+                .entry((id.volume_serial, id.index))
+                .or_insert((allocated, id.links, 0));
+            e.2 += 1;
         }
     }
 

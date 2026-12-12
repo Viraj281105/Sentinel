@@ -120,12 +120,13 @@ fn reparse(md: &std::fs::Metadata) -> bool {
     md.file_attributes() & 0x400 != 0
 }
 
+/// The result of building cleanup types from approved folders: those that still validate, and
+/// those that no longer do, with the reason.
+pub type Approved = (Vec<Box<dyn CleanupProvider>>, Vec<(PathBuf, RootRefusal)>);
+
 /// Cleanup types for approved cache folders, each validated again now. A folder that no
 /// longer validates is returned in the second list so the caller can drop its approval.
-pub fn approved_providers(
-    approved: &[(CacheKind, PathBuf)],
-    policy: &Policy,
-) -> (Vec<Box<dyn CleanupProvider>>, Vec<(PathBuf, RootRefusal)>) {
+pub fn approved_providers(approved: &[(CacheKind, PathBuf)], policy: &Policy) -> Approved {
     let mut providers: Vec<Box<dyn CleanupProvider>> = Vec::new();
     let mut dropped = Vec::new();
     for (kind, path) in approved {

@@ -138,15 +138,15 @@ impl CleanupProvider for PackageCache {
                 )
             },
         };
-        if self.relocated {
-            if let Some(root) = &self.root {
-                info.id = format!("{}-{}", info.id, path_tag(root));
-                info.name = format!("{} ({})", info.name, root.display());
-                info.note = Some(format!(
-                    "Found outside its default folder and approved by you: {}.",
-                    root.display()
-                ));
-            }
+        if self.relocated
+            && let Some(root) = &self.root
+        {
+            info.id = format!("{}-{}", info.id, path_tag(root));
+            info.name = format!("{} ({})", info.name, root.display());
+            info.note = Some(format!(
+                "Found outside its default folder and approved by you: {}.",
+                root.display()
+            ));
         }
         info
     }

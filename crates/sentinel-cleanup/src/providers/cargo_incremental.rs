@@ -221,7 +221,7 @@ mod tests {
             .open(&lock)
             .unwrap();
         held.lock().unwrap();
-        let c = CargoIncremental::for_projects(&[p.clone()], 30);
+        let c = CargoIncremental::for_projects(std::slice::from_ref(&p), 30);
         assert!(
             c.roots().is_empty(),
             "a live build's cache must not be offered"

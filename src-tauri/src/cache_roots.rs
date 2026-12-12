@@ -40,10 +40,10 @@ fn kind_from(name: &str) -> Option<CacheKind> {
 /// A variable as the current user would see it: this process's environment first, then the
 /// user's saved environment (which new programs inherit but a running one may not have).
 fn lookup(name: &str) -> Option<String> {
-    if let Ok(v) = std::env::var(name) {
-        if !v.is_empty() {
-            return Some(v);
-        }
+    if let Ok(v) = std::env::var(name)
+        && !v.is_empty()
+    {
+        return Some(v);
     }
     let key = RegKey::predef(HKEY_CURRENT_USER)
         .open_subkey_with_flags("Environment", KEY_READ)

@@ -28,7 +28,7 @@ const SYSTEM: &str = "S-1-5-18";
 const ADMINISTRATORS: &str = "S-1-5-32-544";
 
 fn os_err(e: windows::core::Error) -> io::Error {
-    io::Error::new(io::ErrorKind::Other, e.message())
+    io::Error::other(e.message())
 }
 
 fn wide(s: &std::ffi::OsStr) -> Vec<u16> {
@@ -57,7 +57,7 @@ pub fn current_user_sid() -> io::Result<String> {
         // SAFETY: first call only asks for the required size.
         let _ = unsafe { GetTokenInformation(token, TokenUser, None, 0, &mut len) };
         if len == 0 {
-            return Err(io::Error::new(io::ErrorKind::Other, "token has no user"));
+            return Err(io::Error::other("token has no user"));
         }
         let mut buf = vec![0u64; (len as usize).div_ceil(8)];
         // SAFETY: the buffer is 8-byte aligned and at least `len` bytes.

@@ -198,6 +198,9 @@ const CARGO_SOURCE: &str = "cargo-incremental";
 /// Move the approved items of a plan into quarantine, one operation per source, through the
 /// same executor the Cleanup page uses. The executor re-assesses every item immediately
 /// before moving it, so a stale plan, or an item that changed, is left in place.
+// One plan run needs the quarantine, policy, store, person, both provider lists, the approval
+// and whether to delete; bundling them would only move the list elsewhere.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn execute(
     q: &QuarantineSet,
     policy: &Policy,

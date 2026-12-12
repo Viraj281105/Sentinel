@@ -165,7 +165,7 @@ fn delete_does_not_follow_junction() {
     let _ = delete_now(
         &f.policy,
         &f.provider,
-        &[link.clone()],
+        std::slice::from_ref(&link),
         &ctx("op"),
         &mut sink(&mut log),
     )
@@ -270,7 +270,7 @@ fn idle_incremental_cache_is_deleted_and_a_fresh_one_is_kept() {
     age(&inc.join("old-crate").join("s-1"), 40);
     age(&inc.join("old-crate"), 40);
     put(&inc.join("new-crate").join("data"), b"new", 0);
-    let provider = CargoIncremental::for_projects(&[proj.clone()], 30);
+    let provider = CargoIncremental::for_projects(std::slice::from_ref(&proj), 30);
     let policy = Policy::new(ProtectedSet::new());
     let mut log = Log::new();
     let r = delete_now(

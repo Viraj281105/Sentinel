@@ -65,10 +65,10 @@ impl QuarantineSet {
             return Some(q.clone());
         }
         let drive = drive_of(path)?;
-        if let Some(p) = &self.profile {
-            if p.volume().as_deref() == Some(drive.as_str()) {
-                return Some(p.clone());
-            }
+        if let Some(p) = &self.profile
+            && p.volume().as_deref() == Some(drive.as_str())
+        {
+            return Some(p.clone());
         }
         self.volume_quarantine(Path::new(&format!("{}\\", drive.to_uppercase())))
     }
