@@ -19,6 +19,7 @@ mod plugins;
 mod prefs;
 mod query;
 mod recovery;
+mod recycle;
 mod scans;
 mod schedule;
 mod single_instance;
@@ -268,6 +269,8 @@ pub fn run() {
             commands::history::growth_causes,
             commands::projects::stale_git_worktrees,
             commands::prefs::set_theme_hint,
+            commands::delete::recycle_bin_status,
+            commands::delete::recycle_bin_empty,
             commands::containers::reclaim_guide,
             commands::containers::docker_history,
             commands::containers::reclaim_remeasure,

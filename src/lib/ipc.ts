@@ -1,6 +1,7 @@
 // Typed wrappers around Tauri commands. Types come from Rust via ts-rs
 // (src/bindings); never hand-write a type that crosses the IPC boundary.
 import { invoke } from "@tauri-apps/api/core";
+import type { BinContents } from "../bindings/BinContents";
 import type { AnomalyReport } from "../bindings/AnomalyReport";
 import type { AppInfo } from "../bindings/AppInfo";
 import type { AuditEntry } from "../bindings/AuditEntry";
@@ -53,42 +54,69 @@ export const ipc = {
   startScan: (root: string) => invoke<number>("start_scan", { root }),
   anomalyReport: (scanId?: number, baselineId?: number) =>
     invoke<AnomalyReport>("anomaly_report", { scanId, baselineId }),
-  growthHistory: (scanId?: number) => invoke<GrowthHistory>("growth_history", { scanId }),
-  folderHistory: (scanId: number, node: number) => invoke<FolderHistory>("folder_history", { scanId, node }),
+  growthHistory: (scanId?: number) =>
+    invoke<GrowthHistory>("growth_history", { scanId }),
+  folderHistory: (scanId: number, node: number) =>
+    invoke<FolderHistory>("folder_history", { scanId, node }),
   updateScan: () => invoke<number>("update_scan"),
   watchStatus: () => invoke<WatchStatus>("watch_status"),
   querySavedAnalysis: (scanId: number, queryJson: string) =>
     invoke<QueryResult>("query_saved_analysis", { scanId, queryJson }),
   planRecovery: (targetBytes: number, maxRisk: Risk) =>
     invoke<RecoveryPlan>("plan_recovery", { targetBytes, maxRisk }),
-  runRecoveryPlan: (approved: { source: string; path: string }[], del = false, confirmation: string | null = null) =>
-    invoke<PlanRunResponse>("run_recovery_plan", { approved, delete: del, confirmation }),
+  runRecoveryPlan: (
+    approved: { source: string; path: string }[],
+    del = false,
+    confirmation: string | null = null,
+  ) =>
+    invoke<PlanRunResponse>("run_recovery_plan", {
+      approved,
+      delete: del,
+      confirmation,
+    }),
   preferences: () => invoke<Preferences>("preferences"),
-  setPreferences: (preferences: Preferences) => invoke<Preferences>("set_preferences", { preferences }),
+  setPreferences: (preferences: Preferences) =>
+    invoke<Preferences>("set_preferences", { preferences }),
   pluginsList: () => invoke<PluginSummary[]>("plugins_list"),
-  pluginInspect: (file: string) => invoke<Inspection>("plugin_inspect", { file }),
-  pluginInstall: (sha256: string) => invoke<PluginSummary>("plugin_install", { sha256 }),
-  pluginSetEnabled: (id: string, enabled: boolean) => invoke<null>("plugin_set_enabled", { id, enabled }),
+  pluginInspect: (file: string) =>
+    invoke<Inspection>("plugin_inspect", { file }),
+  pluginInstall: (sha256: string) =>
+    invoke<PluginSummary>("plugin_install", { sha256 }),
+  pluginSetEnabled: (id: string, enabled: boolean) =>
+    invoke<null>("plugin_set_enabled", { id, enabled }),
   pluginRemove: (id: string) => invoke<null>("plugin_remove", { id }),
   cancelScan: (id: number) => invoke<boolean>("cancel_scan", { id }),
   scanStatus: () => invoke<ScanStatus>("scan_status"),
-  scanListing: (scanId: number, node: number) => invoke<DirListing>("scan_listing", { scanId, node }),
-  scanLargestFiles: (scanId: number) => invoke<LargeFileView[]>("scan_largest_files", { scanId }),
+  scanListing: (scanId: number, node: number) =>
+    invoke<DirListing>("scan_listing", { scanId, node }),
+  scanLargestFiles: (scanId: number) =>
+    invoke<LargeFileView[]>("scan_largest_files", { scanId }),
   cleanupProviders: () => invoke<ProviderInfo[]>("cleanup_providers"),
   cacheRoots: () => invoke<CacheRoots>("cache_roots"),
-  cacheRootApprove: (path: string) => invoke<CacheRoots>("cache_root_approve", { path }),
-  cacheRootForget: (path: string) => invoke<CacheRoots>("cache_root_forget", { path }),
-  cleanupPreview: (provider: string) => invoke<PreviewResponse>("cleanup_preview", { provider }),
-  auditLog: (limit: number, before: number | null = null) => invoke<AuditEntry[]>("audit_log", { limit, before }),
+  cacheRootApprove: (path: string) =>
+    invoke<CacheRoots>("cache_root_approve", { path }),
+  cacheRootForget: (path: string) =>
+    invoke<CacheRoots>("cache_root_forget", { path }),
+  cleanupPreview: (provider: string) =>
+    invoke<PreviewResponse>("cleanup_preview", { provider }),
+  auditLog: (limit: number, before: number | null = null) =>
+    invoke<AuditEntry[]>("audit_log", { limit, before }),
   auditVerify: () => invoke<AuditIntegrity>("audit_verify"),
   projectSearches: () => invoke<ProjectSearch[]>("project_searches"),
   staleGitWorktrees: () => invoke<RepoWorktrees[]>("stale_git_worktrees"),
   reclaimGuide: () => invoke<ReclaimGuide>("reclaim_guide"),
+  recycleBinStatus: (drive: string) =>
+    invoke<BinContents>("recycle_bin_status", { drive }),
+  recycleBinEmpty: (drive: string, confirmation: string) =>
+    invoke<BinContents>("recycle_bin_empty", { drive, confirmation }),
   reclaimRemeasure: (beforeBytes: number, stepsRan: string[]) =>
     invoke<RemeasureResult>("reclaim_remeasure", { beforeBytes, stepsRan }),
-  dockerHistory: (days: number) => invoke<DockerPoint[]>("docker_history", { days }),
-  findProjects: (root: string) => invoke<ProjectSearch>("find_projects", { root }),
-  removeProjectSearch: (root: string) => invoke<boolean>("remove_project_search", { root }),
+  dockerHistory: (days: number) =>
+    invoke<DockerPoint[]>("docker_history", { days }),
+  findProjects: (root: string) =>
+    invoke<ProjectSearch>("find_projects", { root }),
+  removeProjectSearch: (root: string) =>
+    invoke<boolean>("remove_project_search", { root }),
   jvmCaches: () => invoke<JvmAnalysis>("jvm_caches"),
   dockerOverview: () => invoke<DockerOverview>("docker_overview"),
   wslDistros: () => invoke<WslInventory>("wsl_distros"),
@@ -97,15 +125,42 @@ export const ipc = {
   runtimeInventory: () => invoke<RuntimeInventory>("runtime_inventory"),
   projectCleanupPreview: (projects: string[], provider: string | null = null) =>
     invoke<PreviewResponse>("project_cleanup_preview", { projects, provider }),
-  projectCleanupRun: (projects: string[], approved: string[], provider: string | null = null) =>
-    invoke<CleanupRunResponse>("project_cleanup_run", { projects, approved, provider }),
+  projectCleanupRun: (
+    projects: string[],
+    approved: string[],
+    provider: string | null = null,
+  ) =>
+    invoke<CleanupRunResponse>("project_cleanup_run", {
+      projects,
+      approved,
+      provider,
+    }),
   cleanupRun: (provider: string, approved: string[]) =>
     invoke<CleanupRunResponse>("cleanup_run", { provider, approved }),
-  cleanupDeleteRun: (provider: string, approved: string[], confirmation: string) =>
-    invoke<DeleteRunResponse>("cleanup_delete_run", { provider, approved, confirmation }),
-  projectDeleteRun: (projects: string[], approved: string[], confirmation: string, provider: string | null = null) =>
-    invoke<DeleteRunResponse>("project_delete_run", { projects, approved, confirmation, provider }),
-  growthCauses: (scanId: number | null = null) => invoke<GrowthCauses>("growth_causes", { scanId }),
+  cleanupDeleteRun: (
+    provider: string,
+    approved: string[],
+    confirmation: string,
+  ) =>
+    invoke<DeleteRunResponse>("cleanup_delete_run", {
+      provider,
+      approved,
+      confirmation,
+    }),
+  projectDeleteRun: (
+    projects: string[],
+    approved: string[],
+    confirmation: string,
+    provider: string | null = null,
+  ) =>
+    invoke<DeleteRunResponse>("project_delete_run", {
+      projects,
+      approved,
+      confirmation,
+      provider,
+    }),
+  growthCauses: (scanId: number | null = null) =>
+    invoke<GrowthCauses>("growth_causes", { scanId }),
   quarantineContents: () => invoke<QuarantineContents>("quarantine_contents"),
   quarantineRestore: (operationId: string, index: number) =>
     invoke<ManifestEntry>("quarantine_restore", { operationId, index }),
@@ -117,6 +172,7 @@ export const ipc = {
 export function describeError(err: unknown): string {
   if (typeof err === "string") return err;
   if (err instanceof Error) return err.message;
-  if (err && typeof err === "object" && "message" in err) return String(err.message);
+  if (err && typeof err === "object" && "message" in err)
+    return String(err.message);
   return "An unexpected error occurred.";
 }

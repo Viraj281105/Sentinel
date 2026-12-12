@@ -40,6 +40,8 @@ pub enum AuditKind {
     /// A person ran the steps of a reclaim guide themselves and asked Sentinel to measure the
     /// result. Sentinel changed nothing.
     GuidedReclaim,
+    /// The Recycle Bin of one drive was emptied after a typed confirmation.
+    EmptyBin,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

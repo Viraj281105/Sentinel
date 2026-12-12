@@ -21,6 +21,7 @@ replays it.
   tool regenerates (node_modules, build output, package caches, idle Rust incremental caches)
   can also be deleted at once after you type DELETE; the result reports the free space actually
   gained. Everything else is only ever moved to quarantine.
+- **More tools it knows about**: Cargo, Go, uv, NuGet, Gradle, Maven, conda, Playwright, VS Code logs and crash dumps are measured and explained (listed for size; Sentinel does not remove them yet), old Git worktrees are shown with the command that removes them, and emulator images and AI model caches can be moved to quarantine one ticked item at a time. The Recycle Bin of a local drive can be emptied after you type EMPTY.
 - **Free up space**: tell it how much you want back and the highest risk you accept; it proposes
   items, safest first, with a reason for each. Nothing moves until you confirm the full list.
 - **Projects, Software, Dependencies, Containers**: read-only views of your development

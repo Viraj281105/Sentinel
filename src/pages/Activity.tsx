@@ -39,6 +39,7 @@ const KIND: Record<AuditKind, string> = {
   plugin: "Plugin changed",
   delete: "Deleted at once",
   guidedReclaim: "Disk space measured after your steps",
+  emptyBin: "Recycle Bin emptied",
 };
 
 const KIND_ICON: Record<AuditKind, LucideIcon> = {
@@ -49,6 +50,7 @@ const KIND_ICON: Record<AuditKind, LucideIcon> = {
   plugin: Puzzle,
   delete: Trash2,
   guidedReclaim: HardDriveDownload,
+  emptyBin: Trash2,
 };
 
 const OUTCOME: Record<Outcome, string> = {

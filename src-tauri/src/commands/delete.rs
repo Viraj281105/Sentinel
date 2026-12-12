@@ -163,3 +163,32 @@ mod tests {
         );
     }
 }
+
+/// Windows Recycle Bin contents for one local drive (read-only).
+#[tauri::command]
+pub(crate) fn recycle_bin_status(
+    drive: String,
+) -> Result<crate::recycle::BinContents, CommandError> {
+    crate::recycle::status(&crate::recycle::SystemBinEmptier, &drive)
+}
+
+/// Empty one drive's Recycle Bin after a typed confirmation. Cannot be undone.
+#[tauri::command]
+pub(crate) async fn recycle_bin_empty(
+    state: State<'_, AppState>,
+    drive: String,
+    confirmation: String,
+) -> Result<crate::recycle::BinContents, CommandError> {
+    let (db, user) = (state.db.clone(), state.user.clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::recycle::empty_bin(
+            &crate::recycle::SystemBinEmptier,
+            &db,
+            &user,
+            &drive,
+            &confirmation,
+        )
+    })
+    .await
+    .map_err(|e| CommandError::internal("emptying the Recycle Bin", e))?
+}

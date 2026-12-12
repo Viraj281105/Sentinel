@@ -47,6 +47,7 @@ import { formatDays } from "../lib/format";
 import { describeError, ipc } from "../lib/ipc";
 import { RISK, RISK_TONE } from "../lib/risk";
 import { useCommand } from "../lib/useCommand";
+import { RecycleBinPanel } from "../components/RecycleBinPanel";
 import { PnpmGuide } from "../components/PnpmGuide";
 
 const CATEGORY_ICON: Record<Category, LucideIcon> = {
@@ -227,6 +228,9 @@ export function Cleanup() {
                 {providers.status === "error" && (
                   <ErrorNote message={providers.message} />
                 )}
+                <div className="mb-3">
+                  <RecycleBinPanel />
+                </div>
                 <div className="mb-3">
                   <CacheRootsPanel
                     onChanged={() => setListVersion((v) => v + 1)}

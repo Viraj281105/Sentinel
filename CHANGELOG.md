@@ -26,6 +26,9 @@ release's notes from its own section below, so write the section before tagging.
 - **Get the space back** (Containers): ordered, quoted steps to return Docker and WSL disk space to your drive, a check that measures the real gain afterwards, and a history of what Docker uses. Sentinel runs none of the steps.
 
 - **Gradle, Maven and conda caches** are listed for size (analysis-only; Maven is marked medium risk because it can hold locally installed artifacts).
+- **Per-item cleanup types**: Android emulator images and Hugging Face model caches, with nothing preselected; Ollama models are listed for size.
+- **Recycle Bin**: check and empty a local drive's bin after typing EMPTY; recorded in Activity.
+- **pnpm**: the prune command is shown with a copy button and a measure-again button.
 - **`sentinel` command (read-only)**: version, audit verify, report (with --redact and --json) and preview, with fixed exit codes. It changes nothing; cleaning from the command line is not available yet.
 - **Names the program** that has an item open when it cannot be moved or deleted, using the Windows Restart Manager.
 - **Community plugins**: two example plugins (Slack and Discord caches) with a validation test.
