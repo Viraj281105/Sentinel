@@ -415,7 +415,7 @@ const growth: GrowthHistory = {
   ],
 };
 
-let prefs: Preferences = { lowSpaceAlerts: false, runInBackground: false, startWithWindows: false, idleDays: 90, alertFreePercent: 10, alertGrowthGbPerDay: null };
+let prefs: Preferences = { lowSpaceAlerts: false, runInBackground: false, startWithWindows: false, idleDays: 90, alertFreePercent: 10, alertGrowthGbPerDay: null, scanSchedule: "off" };
 
 function query(): QueryResult {
   return {

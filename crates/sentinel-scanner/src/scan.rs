@@ -148,6 +148,9 @@ pub struct ScanOptions {
     pub max_entries: u64,
     pub exclude: Vec<PathBuf>,
     pub largest_files: usize,
+    /// Run the workers at Windows' background priority, so a scan the person did not ask for
+    /// does not slow what they are doing.
+    pub low_priority: bool,
 }
 
 impl Default for ScanOptions {
@@ -158,6 +161,7 @@ impl Default for ScanOptions {
             max_entries: 50_000_000,
             exclude: Vec::new(),
             largest_files: 50,
+            low_priority: false,
         }
     }
 }
@@ -462,9 +466,28 @@ impl<'a> Ctx<'a> {
     }
 }
 
+/// Put the calling thread into Windows' background mode. Best effort: a refusal changes nothing.
+#[cfg(windows)]
+fn enter_background_mode() {
+    use windows::Win32::System::Threading::{
+        GetCurrentThread, SetThreadPriority, THREAD_MODE_BACKGROUND_BEGIN,
+    };
+    // SAFETY: `GetCurrentThread` returns a pseudo handle that is always valid for this thread.
+    let _ = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN) };
+}
+
+#[cfg(not(windows))]
+fn enter_background_mode() {}
+
 fn scan_pool(opts: &ScanOptions) -> Result<rayon::ThreadPool, ScanError> {
+    let low = opts.low_priority;
     rayon::ThreadPoolBuilder::new()
         .num_threads(opts.threads.max(1))
+        .start_handler(move |_| {
+            if low {
+                enter_background_mode();
+            }
+        })
         .stack_size(8 * 1024 * 1024)
         .thread_name(|i| format!("sentinel-scan-{i}"))
         .build()

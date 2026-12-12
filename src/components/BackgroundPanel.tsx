@@ -1,6 +1,7 @@
 import { BellRing } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Preferences } from "../bindings/Preferences";
+import type { ScanSchedule } from "../bindings/ScanSchedule";
 import { describeError, ipc } from "../lib/ipc";
 import { ErrorNote, Loading, Note, Panel, Switch } from "./ui";
 
@@ -102,6 +103,25 @@ export function BackgroundPanel() {
               </Note>
             </div>
           )}
+          <label className="block text-sm text-ink-2">
+            <span className="font-medium text-ink">Refresh the analysis of my drive on its own</span>
+            <select
+              className={SELECT}
+              value={prefs.scanSchedule}
+              disabled={busy}
+              onChange={(e) => void change({ ...prefs, scanSchedule: e.target.value as ScanSchedule })}
+            >
+              <option value="off">Never</option>
+              <option value="daily">Every day</option>
+              <option value="weekly">Every week</option>
+            </select>
+            <span className="mt-1 block text-xs text-ink-3">
+              Only while Sentinel is running, only after you have analysed a drive once, and at low priority so it
+              does not slow your work. It never starts while an analysis is running, and waits a day after you
+              cancel one. It only reads folder sizes; nothing is changed. This is what lets "What grew" on Overview
+              work without you remembering to analyse.
+            </span>
+          </label>
           <Switch
             label="Keep Sentinel running in the notification area"
             detail="Closing the window hides it instead of quitting, so alerts keep working. Open it again from the tray icon or by starting Sentinel; choose Quit Sentinel from the icon's menu to exit."

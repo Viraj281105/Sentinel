@@ -787,13 +787,22 @@ impl ScanManager {
     /// Bring the latest analysis up to date: re-read only the changed folders when that is
     /// reliable, otherwise analyze the whole root again. Returns the job id.
     pub(crate) fn update(&self, events: impl ScanEvents) -> Result<u64, CommandError> {
+        self.update_with(ScanOptions::default(), events)
+    }
+
+    /// `update`, with the options a full analysis would use (for example background priority).
+    pub(crate) fn update_with(
+        &self,
+        options: ScanOptions,
+        events: impl ScanEvents,
+    ) -> Result<u64, CommandError> {
         let latest = self.db.lock().latest_scan()?.ok_or_else(|| {
             CommandError::new(ErrorKind::NotFound, "There is no analysis to update yet.")
         })?;
         if self.watch_status()?.can_update_incrementally {
             self.start_incremental(&latest.root, events)
         } else {
-            self.start(&latest.root, ScanOptions::default(), events)
+            self.start(&latest.root, options, events)
         }
     }
 

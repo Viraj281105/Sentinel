@@ -38,6 +38,8 @@ pub struct Preferences {
     /// Also warn when a drive is using at least this many GB a day and would be full within
     /// three days. `None` leaves that alert off.
     pub alert_growth_gb_per_day: Option<u32>,
+    /// Update the saved analysis on its own, while Sentinel is running. Off by default.
+    pub scan_schedule: crate::schedule::ScanSchedule,
 }
 
 impl Default for Preferences {
@@ -49,6 +51,7 @@ impl Default for Preferences {
             idle_days: DEFAULT_IDLE_DAYS,
             alert_free_percent: crate::lowspace::DEFAULT_FREE_PERCENT,
             alert_growth_gb_per_day: None,
+            scan_schedule: crate::schedule::ScanSchedule::Off,
         }
     }
 }
@@ -68,6 +71,8 @@ impl Preferences {
 
 /// The stored preferences. `start_with_windows` is always false here; see the module note.
 pub(crate) fn load(db: &Db) -> Result<Preferences, CommandError> {
+    // Read before taking the lock: `Db` is not re-entrant.
+    let scan_schedule = crate::schedule::load(db);
     let store = db.lock();
     let on =
         |key| -> Result<bool, CommandError> { Ok(store.setting(key)?.as_deref() == Some("true")) };
@@ -84,6 +89,7 @@ pub(crate) fn load(db: &Db) -> Result<Preferences, CommandError> {
             .setting(KEY_ALERT_GROWTH)?
             .and_then(|v| v.parse::<u32>().ok())
             .map(|g| g.clamp(1, 10_000)),
+        scan_schedule,
     })
 }
 
@@ -117,6 +123,8 @@ pub(crate) fn save(db: &Db, prefs: Preferences) -> Result<(), CommandError> {
             .alert_growth_gb_per_day
             .map_or_else(String::new, |g| g.clamp(1, 10_000).to_string()),
     )?;
+    drop(store);
+    crate::schedule::save(db, prefs.scan_schedule)?;
     Ok(())
 }
 

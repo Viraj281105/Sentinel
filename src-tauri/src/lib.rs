@@ -19,6 +19,7 @@ mod prefs;
 mod query;
 mod recovery;
 mod scans;
+mod schedule;
 mod single_instance;
 mod startup;
 
@@ -105,6 +106,41 @@ fn start_low_space_alerts(app: tauri::AppHandle) {
     }
 }
 
+/// Update the saved analysis on the schedule the person chose (off by default).
+fn start_scheduled_scans(app: tauri::AppHandle) {
+    let spawned = std::thread::Builder::new()
+        .name("sentinel-schedule".into())
+        .spawn(move || {
+            // Let the start-up settle before the first check.
+            std::thread::sleep(std::time::Duration::from_secs(120));
+            loop {
+                let state = app.state::<AppState>();
+                let running = state.scans.status().is_ok_and(|s| s.running.is_some());
+                schedule::tick(&state.db, db::now_ms(), running, &mut || {
+                    let options = sentinel_scanner::scan::ScanOptions {
+                        low_priority: true,
+                        ..Default::default()
+                    };
+                    let events = commands::scan::TauriEvents(app.clone());
+                    match state.scans.update_with(options, events) {
+                        Ok(id) => {
+                            tracing::info!(id, "scheduled analysis started");
+                            true
+                        }
+                        Err(err) => {
+                            tracing::info!(error = %err.message, "scheduled analysis not started");
+                            false
+                        }
+                    }
+                });
+                std::thread::sleep(schedule::CHECK_EVERY);
+            }
+        });
+    if let Err(err) = spawned {
+        tracing::warn!(error = %err, "could not start the analysis schedule");
+    }
+}
+
 pub fn run() {
     // Only one Sentinel per signed-in user. A second start (a shortcut, or the sign-in entry
     // while it is already running hidden) asks the first to show its window and leaves.
@@ -172,6 +208,7 @@ pub fn run() {
             });
             app.state::<AppState>().scans.resume_watch();
             start_low_space_alerts(app.handle().clone());
+            start_scheduled_scans(app.handle().clone());
 
             // Background mode: the tray icon, and a hidden start when launched at sign-in.
             // If the tray cannot be created the window is shown and closing quits as usual, so

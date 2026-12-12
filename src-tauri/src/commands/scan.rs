@@ -9,7 +9,7 @@ use crate::scans::{
     ScanFailedEvent, ScanFinishedEvent, ScanProgressEvent, ScanStatus, WatchStatus,
 };
 
-struct TauriEvents(AppHandle);
+pub(crate) struct TauriEvents(pub(crate) AppHandle);
 
 impl TauriEvents {
     fn emit(&self, name: &str, payload: impl serde::Serialize + Clone) {
@@ -61,6 +61,7 @@ pub(crate) fn watch_status(state: State<'_, AppState>) -> Result<WatchStatus, Co
 
 #[tauri::command]
 pub(crate) fn cancel_scan(state: State<'_, AppState>, id: u64) -> bool {
+    crate::schedule::note_cancel(&state.db);
     state.scans.cancel(id)
 }
 
