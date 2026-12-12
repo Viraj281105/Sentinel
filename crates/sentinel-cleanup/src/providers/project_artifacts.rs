@@ -146,6 +146,7 @@ impl CleanupProvider for ProjectArtifacts {
             )),
             plugin: None,
             rebuildable: true,
+            per_item_approval: false,
         }
     }
 

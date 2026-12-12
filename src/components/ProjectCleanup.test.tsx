@@ -22,6 +22,7 @@ const response: PreviewResponse = {
       minAgeDays: 90,
       canClean: true,
       rebuildable: true,
+      perItemApproval: false,
       note: null,
       plugin: null,
     },
@@ -56,8 +57,11 @@ function backend(answer: () => unknown = () => response) {
   return calls;
 }
 
-const view = (projects: string[]) => <ProjectCleanup projects={projects} bytes={1024} />;
-const preview = () => userEvent.click(screen.getByRole("button", { name: "Preview cleanup" }));
+const view = (projects: string[]) => (
+  <ProjectCleanup projects={projects} bytes={1024} />
+);
+const preview = () =>
+  userEvent.click(screen.getByRole("button", { name: "Preview cleanup" }));
 
 describe("ProjectCleanup", () => {
   it("drops a preview once the projects it was made for change", async () => {
@@ -68,8 +72,12 @@ describe("ProjectCleanup", () => {
 
     rerender(view([A]));
     expect(screen.queryByText(/Nothing was changed/)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /to quarantine/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Preview cleanup" })).toBeEnabled();
+    expect(
+      screen.queryByRole("button", { name: /to quarantine/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Preview cleanup" }),
+    ).toBeEnabled();
   });
 
   it("keeps the preview when the same projects are only listed in another order", async () => {
@@ -91,6 +99,8 @@ describe("ProjectCleanup", () => {
     release(response);
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.queryByText(/Nothing was changed/)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Preview cleanup" })).toBeEnabled();
+    expect(
+      screen.getByRole("button", { name: "Preview cleanup" }),
+    ).toBeEnabled();
   });
 });

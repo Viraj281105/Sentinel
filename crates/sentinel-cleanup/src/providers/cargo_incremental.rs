@@ -148,6 +148,7 @@ impl CleanupProvider for CargoIncremental {
             min_age_days: self.idle_days,
             can_clean: true,
             rebuildable: true,
+            per_item_approval: false,
             note: Some(
                 "Never offered while Cargo is building in that profile, or when Git tracks \
                  anything under target."

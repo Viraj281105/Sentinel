@@ -82,6 +82,8 @@ pub struct ToolSpec {
     pub children: ChildRule,
     /// Set only after the row's measurement and regeneration check are recorded.
     pub can_clean: bool,
+    /// The person ticks each item; the planner never picks them and nothing is preselected.
+    pub per_item_approval: bool,
     /// What to do instead while `can_clean` is false.
     pub note: &'static str,
 }
@@ -99,6 +101,7 @@ pub const SPECS: &[ToolSpec] = &[
         root: RootSpec::Profile(&[".cargo", "registry"]),
         children: ChildRule::Names(&["cache", "src"]),
         can_clean: false,
+        per_item_approval: false,
         note: "Shown for its size. To clear it yourself: delete the folders cache and src under .cargo\\registry, or use the cargo-cache tool.",
     },
     ToolSpec {
@@ -112,6 +115,7 @@ pub const SPECS: &[ToolSpec] = &[
         root: RootSpec::Profile(&[".cargo", "git"]),
         children: ChildRule::Names(&["checkouts", "db"]),
         can_clean: false,
+        per_item_approval: false,
         note: "Shown for its size. To clear it yourself: delete checkouts and db under .cargo\\git.",
     },
     ToolSpec {
@@ -125,6 +129,7 @@ pub const SPECS: &[ToolSpec] = &[
         root: RootSpec::LocalAppData(&["go-build"]),
         children: ChildRule::HexPair,
         can_clean: false,
+        per_item_approval: false,
         note: "Shown for its size. To clear it yourself run: go clean -cache",
     },
     ToolSpec {
@@ -138,6 +143,7 @@ pub const SPECS: &[ToolSpec] = &[
         root: RootSpec::Profile(&["go", "pkg", "mod", "cache"]),
         children: ChildRule::Names(&["download"]),
         can_clean: false,
+        per_item_approval: false,
         note: "Shown for its size. To clear it yourself run: go clean -modcache",
     },
     ToolSpec {
@@ -151,6 +157,7 @@ pub const SPECS: &[ToolSpec] = &[
         root: RootSpec::Profile(&[".gradle"]),
         children: ChildRule::Names(&["caches"]),
         can_clean: false,
+        per_item_approval: false,
         note: "Shown for its size. Close Gradle first (gradle --stop), then delete the caches folder under .gradle.",
     },
     ToolSpec {
@@ -164,6 +171,7 @@ pub const SPECS: &[ToolSpec] = &[
         root: RootSpec::Profile(&[".m2"]),
         children: ChildRule::Names(&["repository"]),
         can_clean: false,
+        per_item_approval: false,
         note: "Shown for its size only. It may hold locally installed artifacts, so review it before removing anything by hand.",
     },
     ToolSpec {
@@ -177,7 +185,50 @@ pub const SPECS: &[ToolSpec] = &[
         root: RootSpec::Profile(&[".conda"]),
         children: ChildRule::Names(&["pkgs"]),
         can_clean: false,
+        per_item_approval: false,
         note: "Shown for its size. To clear it yourself run: conda clean --packages --tarballs",
+    },
+    ToolSpec {
+        id: "android-system-images",
+        name: "Android emulator system images",
+        category: Category::PackageCaches,
+        risk: RiskLevel::MediumRisk,
+        description: "Emulator system images downloaded with the Android SDK Manager, one folder per Android version.",
+        on_removal: "Emulators that use an image cannot start until it is downloaded again in the SDK Manager. Emulator devices (AVD folders) and their data are not in this folder and are never listed.",
+        min_age_days: 30,
+        root: RootSpec::LocalAppData(&["Android", "Sdk", "system-images"]),
+        children: ChildRule::All,
+        can_clean: true,
+        per_item_approval: true,
+        note: "Each image has to be ticked by you; none is ever chosen for you.",
+    },
+    ToolSpec {
+        id: "huggingface-models",
+        name: "Hugging Face model cache",
+        category: Category::PackageCaches,
+        risk: RiskLevel::MediumRisk,
+        description: "Models and datasets downloaded by Hugging Face tools, one folder per model.",
+        on_removal: "A model is downloaded again the next time code asks for it, which can be many gigabytes. Your access token is not in this folder and is never listed.",
+        min_age_days: 30,
+        root: RootSpec::Profile(&[".cache", "huggingface", "hub"]),
+        children: ChildRule::DashPrefixes(&["models", "datasets", "spaces"]),
+        can_clean: true,
+        per_item_approval: true,
+        note: "Each model has to be ticked by you; none is ever chosen for you.",
+    },
+    ToolSpec {
+        id: "ollama-models",
+        name: "Ollama models",
+        category: Category::PackageCaches,
+        risk: RiskLevel::MediumRisk,
+        description: "Language models Ollama has downloaded.",
+        on_removal: "Each model is downloaded again when you next run it.",
+        min_age_days: 30,
+        root: RootSpec::Profile(&[".ollama", "models"]),
+        children: ChildRule::Names(&["blobs", "manifests"]),
+        can_clean: false,
+        per_item_approval: false,
+        note: "Shown for its size. Models share files, so remove one by name with: ollama rm <model>",
     },
     ToolSpec {
         id: "uv-cache",
@@ -190,6 +241,7 @@ pub const SPECS: &[ToolSpec] = &[
         root: RootSpec::LocalAppData(&["uv", "cache"]),
         children: ChildRule::All,
         can_clean: false,
+        per_item_approval: false,
         note: "Shown for its size. To clear it yourself run: uv cache clean",
     },
     ToolSpec {
@@ -203,6 +255,7 @@ pub const SPECS: &[ToolSpec] = &[
         root: RootSpec::LocalAppData(&["NuGet"]),
         children: ChildRule::Names(&["v3-cache", "plugins-cache"]),
         can_clean: false,
+        per_item_approval: false,
         note: "Shown for its size. To clear it yourself run: dotnet nuget locals http-cache --clear",
     },
     ToolSpec {
@@ -222,6 +275,7 @@ pub const SPECS: &[ToolSpec] = &[
             "ffmpeg",
         ]),
         can_clean: false,
+        per_item_approval: false,
         note: "Shown for its size. To clear it yourself run: npx playwright uninstall --all",
     },
     ToolSpec {
@@ -235,6 +289,7 @@ pub const SPECS: &[ToolSpec] = &[
         root: RootSpec::LocalAppData(&["CrashDumps"]),
         children: ChildRule::Extensions(&[".dmp"]),
         can_clean: false,
+        per_item_approval: false,
         note: "Shown for its size.",
     },
     ToolSpec {
@@ -248,6 +303,7 @@ pub const SPECS: &[ToolSpec] = &[
         root: RootSpec::RoamingAppData(&["Code"]),
         children: ChildRule::Names(&["logs"]),
         can_clean: false,
+        per_item_approval: false,
         note: "Shown for its size.",
     },
 ];
@@ -292,9 +348,10 @@ impl CleanupProvider for ToolCache {
             on_removal: s.on_removal.to_owned(),
             min_age_days: s.min_age_days,
             can_clean: s.can_clean,
-            note: (!s.can_clean).then(|| s.note.to_owned()),
+            note: (!s.can_clean || s.per_item_approval).then(|| s.note.to_owned()),
             plugin: None,
-            rebuildable: s.can_clean,
+            rebuildable: s.can_clean && !s.per_item_approval,
+            per_item_approval: s.per_item_approval,
         }
     }
 

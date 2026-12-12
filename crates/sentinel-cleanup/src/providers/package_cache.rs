@@ -95,6 +95,7 @@ impl CleanupProvider for PackageCache {
             note: None,
             plugin: None,
             rebuildable: true,
+            per_item_approval: false,
         };
         let mut info = match self.kind {
             CacheKind::Npm => base(
@@ -124,6 +125,7 @@ impl CleanupProvider for PackageCache {
             CacheKind::Pnpm => ProviderInfo {
                 can_clean: false,
                 rebuildable: false,
+                per_item_approval: false,
                 note: Some(
                     "pnpm's store is hard-linked into every project's node_modules, so moving \
                      it would free little space. Run `pnpm store prune` to remove unused \

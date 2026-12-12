@@ -37,7 +37,7 @@ pub struct Candidate {
 
 /// The eligible items of a preview. Analysis-only providers contribute nothing.
 pub fn candidates_from_preview(p: &Preview) -> Vec<Candidate> {
-    if !p.provider.can_clean {
+    if !p.provider.can_clean || p.provider.per_item_approval {
         return Vec::new();
     }
     p.items

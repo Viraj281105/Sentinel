@@ -75,10 +75,12 @@ fn go_mod_offers_the_download_cache_only() {
 fn go_src_is_never_a_candidate() {
     // The default GOPATH is `go`: its src and bin hold the person's own code and tools.
     // (`cargo-registry's own `src` is unpacked crates, and `uv-cache` is wholly a cache.)
-    for s in TOOL_SPECS
-        .iter()
-        .filter(|s| !matches!(s.id, "cargo-registry" | "uv-cache"))
-    {
+    for s in TOOL_SPECS.iter().filter(|s| {
+        !matches!(
+            s.id,
+            "cargo-registry" | "uv-cache" | "android-system-images"
+        )
+    }) {
         let c = ToolCache::with_root(s, PathBuf::new());
         assert!(!c.is_candidate(Path::new(""), "src"), "{}", s.id);
         assert!(!c.is_candidate(Path::new(""), "bin"), "{}", s.id);
@@ -147,7 +149,7 @@ fn every_row_ships_analysis_only_until_measured_and_says_how_to_clear_it() {
     for s in TOOL_SPECS {
         let info = ToolCache::with_root(s, PathBuf::new()).info();
         assert!(
-            !info.can_clean,
+            !info.can_clean || info.per_item_approval,
             "{} must stay analysis-only until measured (docs/ANALYSIS.md)",
             s.id
         );
@@ -162,7 +164,7 @@ fn only_the_whole_folder_caches_may_use_the_all_rule() {
         .filter(|s| s.children == ChildRule::All)
         .map(|s| s.id)
         .collect();
-    assert_eq!(all, ["uv-cache"]);
+    assert_eq!(all, ["android-system-images", "uv-cache"]);
 }
 
 #[test]
@@ -219,4 +221,79 @@ fn random_names_are_offered_only_when_the_rule_says_so() {
             assert_eq!(got, want, "{} / {name:?}", s.id);
         }
     }
+}
+
+#[test]
+fn per_item_providers_never_in_a_plan() {
+    use sentinel_cleanup::candidates_from_preview;
+    use sentinel_cleanup::{PreviewLimits, preview};
+    let d = tempfile::tempdir().unwrap();
+    let hub = d.path().join("hub");
+    std::fs::create_dir_all(hub.join("models--org--name")).unwrap();
+    std::fs::write(hub.join("models--org--name").join("blob"), vec![1u8; 100]).unwrap();
+    let spec = TOOL_SPECS
+        .iter()
+        .find(|s| s.id == "huggingface-models")
+        .unwrap();
+    let provider = ToolCache::with_root(spec, hub);
+    let now_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as i64
+        + 60 * 86_400_000;
+    let p = preview(
+        &provider,
+        &sentinel_safety::Policy::new(sentinel_safety::ProtectedSet::new()),
+        now_ms,
+        PreviewLimits::default(),
+        &std::sync::atomic::AtomicBool::new(false),
+    );
+    assert!(
+        p.eligible_items >= 1,
+        "the model folder is offered in a preview"
+    );
+    assert!(
+        candidates_from_preview(&p).is_empty(),
+        "but never chosen for a plan"
+    );
+}
+
+#[test]
+fn avd_user_data_is_never_candidate_only_system_images() {
+    let android = TOOL_SPECS
+        .iter()
+        .find(|s| s.id == "android-system-images")
+        .unwrap();
+    let root = ToolCache::for_spec(android).roots().first().cloned();
+    if let Some(r) = root {
+        assert!(
+            r.ends_with("system-images"),
+            "never the SDK or the .android\\avd folders"
+        );
+    }
+    assert!(android.per_item_approval);
+}
+
+#[test]
+fn huggingface_offers_model_folders_not_token_file() {
+    assert_eq!(
+        offers(
+            "huggingface-models",
+            &[
+                "models--org--name",
+                "datasets--a--b",
+                "token",
+                "version.txt"
+            ]
+        ),
+        [true, true, false, false]
+    );
+}
+
+#[test]
+fn ollama_is_shown_for_size_only() {
+    let s = TOOL_SPECS.iter().find(|s| s.id == "ollama-models").unwrap();
+    let info = ToolCache::with_root(s, PathBuf::new()).info();
+    assert!(!info.can_clean && !info.per_item_approval);
+    assert!(info.note.unwrap().contains("ollama rm"));
 }

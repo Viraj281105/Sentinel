@@ -31,6 +31,11 @@ canClean: boolean,
  */
 rebuildable: boolean, 
 /**
+ * Every item must be ticked by the person. The planner never uses these and the window
+ * preselects nothing (models and emulator images: large, and slow to get back).
+ */
+perItemApproval: boolean, 
+/**
  * Why an analysis-only provider cannot clean, or other context worth showing.
  */
 note: string | null, 

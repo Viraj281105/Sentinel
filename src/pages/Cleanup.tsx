@@ -169,6 +169,7 @@ function ProviderCard({
               : undefined
           }
           onMoved={onMoved}
+          perItem={info.perItemApproval}
         />
       )}
     </Panel>
